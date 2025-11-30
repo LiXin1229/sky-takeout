@@ -327,3 +327,241 @@ sky:
 
 
 
+## JWT 鉴权
+
+### 引入依赖
+
+```xml
+<!-- JWT -->
+<jjwt>0.11.5</jjwt>
+
+<dependency>
+    <groupId>io.jsonwebtoken</groupId>
+    <artifactId>jjwt-api</artifactId>
+    <version>${jjwt}</version>
+</dependency>
+<dependency>
+    <groupId>io.jsonwebtoken</groupId>
+    <artifactId>jjwt-impl</artifactId>
+    <version>${jjwt}</version>
+    <scope>runtime</scope>
+</dependency>
+<dependency>
+    <groupId>io.jsonwebtoken</groupId>
+    <artifactId>jjwt-jackson</artifactId>
+    <version>${jjwt}</version>
+    <scope>runtime</scope>
+</dependency>
+```
+
+### JwtProperties
+
+专门用于**绑定 JWT 相关配置项**的配置属性类，核心作用是将 `application.yml/application.properties` 中以 `sky.jwt` 为前缀的配置参数，映射为 Java 类的属性，实现「配置集中管理 + 代码解耦 + 类型安全」
+
+```java
+// JwtProperties
+@Data
+@Component
+@ConfigurationProperties(prefix = "sky.jwt")
+public class JwtProperties {
+	// 管理端员工生成jwt令牌相关配置
+	private String adminSecretKey;
+	private long adminTtl;
+	private String adminTokenName;
+
+	// 用户端微信用户生成jwt令牌相关配置
+	private String userSecretKey;
+	private long userTtl;
+	private String userTokenName;
+}
+
+// application.yml
+sky:
+  jwt:
+    # 设置jwt签名加密时使用的秘钥
+    admin-secret-key: isomer
+    # 设置jwt过期时间
+    admin-ttl: 7200000
+    # 设置前端传递过来的令牌名称
+    admin-token-name: token
+```
+
+### JwtUtil
+
+```java
+@Component
+public class JwtUtil {
+    @Autowired
+	private final JwtProperties jwtProperties;
+
+	// 创建 token
+	public String createToken(Map<String, Object> claims) {
+		return Jwts.builder()
+				.addClaims(claims)
+				.setExpiration(new Date(System.currentTimeMillis() + jwtProperties.getAdminTtl()))
+				.signWith(getSignInKey(), SignatureAlgorithm.HS256) // ✅ 使用 SecretKey
+				.compact();
+	}
+
+	// 解析 token 并获取 claims
+	public Claims parseTokenBody(String token) {
+		return Jwts.parserBuilder()
+				.setSigningKey(getSignInKey()) // ✅ 新版用 parserBuilder + setSigningKey(SecretKey)
+				.build()
+				.parseClaimsJws(token)
+				.getBody();
+	}
+
+	// 将字符串密钥转换为 SecretKey（HS256 要求至少 256 位 = 32 字节）
+	private SecretKey getSignInKey() {
+		String secret = jwtProperties.getAdminSecretKey();
+
+		// ...
+		byte[] keyBytes = secret.getBytes(); // 或指定编码：secret.getBytes(StandardCharsets.UTF_8)
+		return Keys.hmacShaKeyFor(keyBytes);
+	}
+}
+```
+
+
+
+### 配置拦截器
+
+#### AdminTokenInterceptor
+
+```java
+@Component
+public class AdminTokenInterceptor implements HandlerInterceptor {
+	private final ObjectMapper objectMapper; // Jackson 库中的一个核心类，用于在 Java 对象 和 JSON 字符串 之间进行相互转换
+	private final JwtProperties jwtProperties;
+	private final JwtUtil jwtUtil;
+
+	public AdminTokenInterceptor(JwtProperties jwtProperties, JwtUtil jwtUtil, ObjectMapper objectMapper) {...}
+
+	// 校验 token
+	@Override
+	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+		// 判断当前拦截到的是Controller的方法还是其他资源
+		if (!(handler instanceof HandlerMethod)) {
+			// 当前拦截到的不是动态方法，直接放行
+			return true;
+		}
+
+		// 从请求头中获取令牌
+		String token = request.getHeader(jwtProperties.getAdminTokenName());
+
+		if (token == null || token.isEmpty()) {
+			log.info("无token");
+			writeUnauthorizedResponse(response, "token 不存在");
+			return false;
+		}
+
+		// 解析 token
+		try {
+			Claims tokenBody = jwtUtil.parseTokenBody(token);
+			// 获取 empId
+			Long empId = Long.valueOf(tokenBody.get(JwtClaimsConstant.EMP_ID).toString());
+
+			log.info("当前员工id: {}", empId);
+		} catch (Exception e) {
+			log.info("token不合法");
+			writeUnauthorizedResponse(response, "token 不合法");
+			return false;
+		}
+
+		return true;
+	}
+
+	// 手动设置响应体
+	private void writeUnauthorizedResponse(HttpServletResponse response, String message) throws IOException {
+		response.setStatus(HttpServletResponse.SC_UNAUTHORIZED); // 401
+		response.setContentType("application/json;charset=UTF-8");
+
+		Result<Object> result = Result.error(message);
+
+		// 使用 Jackson 序列化为 JSON
+		String json = objectMapper.writeValueAsString(result);
+		response.getWriter().write(json);
+		response.getWriter().flush();
+	}
+}
+```
+
+#### 注册拦截器
+
+```java
+// config/WebConfig
+@Configuration
+public class WebConfig implements WebMvcConfigurer {
+	private final AdminTokenInterceptor adminTokenInterceptor;
+
+	public WebConfig(AdminTokenInterceptor adminTokenInterceptor) {
+		this.adminTokenInterceptor = adminTokenInterceptor;
+	}
+
+	// 注册拦截器
+	@Override
+	public void addInterceptors(InterceptorRegistry registry) {
+		registry
+				.addInterceptor(adminTokenInterceptor)
+				.addPathPatterns("/**") // 拦截所有请求
+				.excludePathPatterns("/login"); // 不拦截该路径
+	}
+}
+```
+
+
+
+## 配置 LogBack
+
+仅需在 resources 目录下创建 logback.xml
+
+### logback.xml
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!-- 控制台输出 -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <!-- %-5level: 输出日志级别的5个字符  %logger{36}: 日志所在的全限定类名（长度超 36会缩写）  %msg%n: 输出msg并换行 -->
+            <pattern>%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- 系统文件输出 -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>D:/Projects/sky-takeout-project/backend/sky-takeout/logs/sky-takeout-%d{yyyy-MM-dd}-%i.log</fileNamePattern>
+            <maxHistory>30</maxHistory>
+            <maxFileSize>10MB</maxFileSize>
+        </rollingPolicy>
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <pattern>%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- 异步日志输出器 -->
+    <appender name="ASYNC" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="FILE" />
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <includeCallerData>false</includeCallerData>
+    </appender>
+
+    <!-- 日志输出级别 -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE" />
+        <appender-ref ref="ASYNC" />
+    </root>
+</configuration>
+```
+
+
+
+
+
+
+
+
+
