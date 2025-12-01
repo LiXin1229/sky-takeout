@@ -34,3 +34,24 @@ sky:
     admin-ttl: 7200000
     # 设置前端传递过来的令牌名称
     admin-token-name: token
+
+# springdoc-openapi基础配置
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    # 控制 Swagger UI 中 标签（Controller 分组）和接口（API 方法）的排序方式
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+  group-configs:
+    - group: 'default'
+      paths-to-match: '/**'
+      packages-to-scan: com.sky.controller  # 替换为你的 Controller 包路径
+
+# Knife配置
+knife4j:
+  enable: ${knife4j.enable:false}  # 开发模式启用knife4j
+  production: ${knife4j.production:true}  # 生产模式：隐藏调试功能
+  setting:
+    language: zh_cn

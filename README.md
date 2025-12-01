@@ -12,7 +12,7 @@
 
 ### 配置 pom 文件
 
-#### 父工程
+#### 父工程（sky-takeout）
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -78,7 +78,7 @@
 </project>
 ```
 
-#### sky-server
+#### 子模块（sky-server）
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -160,7 +160,7 @@
 </project>
 ```
 
-#### sky-pojo
+#### 子模块（sky-pojo）
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -556,6 +556,139 @@ public class WebConfig implements WebMvcConfigurer {
     </root>
 </configuration>
 ```
+
+
+
+## knife4j
+
+### 引入依赖
+
+**springboot3.5** 应该使用 **knife4f@4.5.0** 以上版本
+
+```xml
+<knife>4.5.0</knife>
+
+<!-- knife -->
+<dependency>
+    <groupId>com.github.xiaoymin</groupId>
+    <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
+    <version>${knife}</version>
+</dependency>
+```
+
+#### application.yml 配置
+
+```xml
+# springdoc-openapi基础配置
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    # 控制 Swagger UI 中 标签（Controller 分组）和接口（API 方法）的排序方式
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+  group-configs:
+    - group: 'default'
+      paths-to-match: '/**'
+      packages-to-scan: com.sky.controller  # 替换为你的 Controller 包路径
+
+# Knife配置
+knife4j:
+  enable: ${knife4j.enable:false}  # 开发模式启用knife4j
+  production: ${knife4j.production:true}  # 生产模式：隐藏调试功能
+  setting:
+    language: zh_cn
+
+# application-dev.yml
+knife4j:
+  enable: true
+  production: false  # 关闭生产模式，显示完整功能
+```
+
+### 定义 API 文档的全局信息
+
+```java
+// config/OpenApiConfig
+@Slf4j
+@Configuration
+public class OpenApiConfig extends WebMvcConfigurationSupport {
+	// 配置 OpenAPI 文档基本信息
+	@Bean
+	public OpenAPI customOpenAPI() {
+		return new OpenAPI()
+				// 文档标题、版本、描述
+				.info(new Info()
+						.title("sky-takeout 接口文档")
+						.version("1.0.0")
+						.description("Spring Boot 3 + Knife4j 接口文档")
+						// 联系人信息
+						.contact(new Contact().name("开发者").email("dev@example.com").url("https://example.com"))
+						// 许可证（可选）
+						.license(new License().name("MIT 许可证").url("https://opensource.org/licenses/MIT")));
+	}
+
+	// 设置静态资源映射，否则无法访问 localhost:8080/doc.html
+	protected void addResourceHandlers(ResourceHandlerRegistry registry) {
+		log.info("设置静态资源映射");
+		registry.addResourceHandler("/doc.html").addResourceLocations("classpath:/META-INF/resources/");
+		registry.addResourceHandler("/webjars/**").addResourceLocations("classpath:/META-INF/resources/webjars/");
+	}
+}
+```
+
+### 忽略全局异常处理器
+
+一定要在 **GlobalExceptionHandler类** 上添加 **@Hidden**
+
+```java
+@Hidden // OpenAPI 3（Swagger 3）规范中提供的一个注解: 告诉 Knife4j 完全忽略这个类、方法或字段，不将其包含在 API 文档中
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+	@ExceptionHandler
+	public Result<String> exceptionHandler(BaseException exception) {
+		// ...
+	}
+}
+```
+
+### OpenAPI 3.0 核心注解说明
+
+| 注解名称     | 全类路径                                     | 作用层级                      | 核心作用                                                     |
+| ------------ | -------------------------------------------- | ----------------------------- | ------------------------------------------------------------ |
+| `@Tag`       | `io.swagger.v3.oas.annotations.tags.Tag`     | 类级别（Controller）          | 对接口进行**分组归类**，替代 Swagger 2.x 的 `@Api`，用于描述 Controller 模块的功能 |
+| `@Operation` | `io.swagger.v3.oas.annotations.Operation`    | 方法级别（接口）              | 描述单个接口的**功能、说明**，替代 Swagger 2.x 的 `@ApiOperation` |
+| `@Schema`    | `io.swagger.v3.oas.annotations.media.Schema` | 字段 / 类级别（DTO/VO/ 参数） | 描述**数据模型字段 / 类**的含义、约束，替代 Swagger 2.x 的 `@ApiModel`/`@ApiModelProperty` |
+
+```java
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+@Tag(name = "EmployeeController", description = "员工相关接口") // 指定 knife4j 的接口类名称
+public class EmployeeController {
+	// ...
+
+	@PostMapping("/login")
+	@Operation(summary = "登录", description = "员工登录") // 指定 knife4j 的接口方法名称
+	public Result<EmployeeLoginVO> login(@RequestBody EmployeeLoginDTO employeeLoginDTO) {
+		Employee employee = employeeService.login(employeeLoginDTO);
+		// ...
+		return Result.success(employeeLoginVO);
+	}
+}
+
+import io.swagger.v3.oas.annotations.media.Schema;
+@Data
+@Schema(description = "员工登录时传递的数据模型")
+public class EmployeeLoginDTO implements Serializable {
+    @Schema(description = "用户名", example = "admin")
+    private String username;
+
+    @Schema(description = "密码", example = "123456")
+    private String password;
+}
+```
+
+
 
 
 

@@ -3,10 +3,10 @@ package com.sky.config;
 import com.sky.interceptor.AdminTokenInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurationSupport;
 
 @Configuration
-public class WebConfig implements WebMvcConfigurer {
+public class WebConfig extends WebMvcConfigurationSupport {
 	private final AdminTokenInterceptor adminTokenInterceptor;
 
 	public WebConfig(AdminTokenInterceptor adminTokenInterceptor) {
@@ -19,6 +19,6 @@ public class WebConfig implements WebMvcConfigurer {
 		registry
 				.addInterceptor(adminTokenInterceptor)
 				.addPathPatterns("/**") // 拦截所有请求
-				.excludePathPatterns("/login"); // 不拦截该路径
+				.excludePathPatterns("/admin/employee/login"); // 不拦截该路径
 	}
 }

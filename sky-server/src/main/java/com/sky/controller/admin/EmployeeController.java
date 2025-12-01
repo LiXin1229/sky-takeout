@@ -7,6 +7,8 @@ import com.sky.result.Result;
 import com.sky.service.EmployeeService;
 import com.sky.utils.JwtUtil;
 import com.sky.vo.EmployeeLoginVO;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,6 +20,7 @@ import java.util.Map;
 @Slf4j
 @RestController
 @RequestMapping("/admin/employee")
+@Tag(name = "EmployeeController", description = "员工相关接口") // 指定 knife4j 的接口类名称
 public class EmployeeController {
 	private final EmployeeService employeeService;
 	private final JwtUtil jwtUtil;
@@ -28,6 +31,7 @@ public class EmployeeController {
 	}
 
 	@PostMapping("/login")
+	@Operation(summary = "登录", description = "员工登录") // 指定 knife4j 的接口方法名称
 	public Result<EmployeeLoginVO> login(@RequestBody EmployeeLoginDTO employeeLoginDTO) {
 		Employee employee = employeeService.login(employeeLoginDTO);
 

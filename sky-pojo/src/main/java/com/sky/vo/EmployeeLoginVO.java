@@ -1,7 +1,6 @@
 package com.sky.vo;
 
-// import io.swagger.annotations.ApiModel;
-// import io.swagger.annotations.ApiModelProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -13,19 +12,17 @@ import java.io.Serializable;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-// @ApiModel(description = "员工登录返回的数据格式")
+@Schema(description = "员工登录返回的数据格式")
 public class EmployeeLoginVO implements Serializable {
-
-    // @ApiModelProperty("主键值")
+    @Schema(description = "主键值", example = "1")
     private Long id;
 
-    // @ApiModelProperty("用户名")
+    @Schema(description = "用户名", example = "isomer")
     private String userName;
 
-    // @ApiModelProperty("姓名")
+    @Schema(description = "姓名", example = "同分且异构")
     private String name;
 
-    // @ApiModelProperty("jwt令牌")
+    @Schema(description = "token", example = "eyJhbGciOiJIUzI1NiJ9.eyJlbXBJZCI6MSwiZXhwIjoxNzY0NTk3MTc3fQ.9nJti3I131-CiOYf1KzQ5ix2ZbnORMop787Q46qYnT4")
     private String token;
-
 }
