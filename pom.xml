@@ -36,6 +36,7 @@
         <druid>1.2.22</druid>
         <jjwt>0.11.5</jjwt>
         <knife>4.5.0</knife>
+        <pagehelper>2.1.1</pagehelper>
     </properties>
 
     <!-- 统一管控依赖版本 -->
@@ -83,6 +84,13 @@
                 <groupId>com.github.xiaoymin</groupId>
                 <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
                 <version>${knife}</version>
+            </dependency>
+
+            <!-- PageHelper -->
+            <dependency>
+                <groupId>com.github.pagehelper</groupId>
+                <artifactId>pagehelper-spring-boot-starter</artifactId>
+                <version>${pagehelper}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

@@ -23,7 +23,7 @@ public class JwtUtil {
 	public String createToken(Map<String, Object> claims) {
 		return Jwts.builder()
 				.addClaims(claims)
-				.setExpiration(new Date(System.currentTimeMillis() + jwtProperties.getAdminTtl()))
+				.setExpiration(new Date(System.currentTimeMillis() + jwtProperties.getAdminTtl() * 1000 * 3600))
 				.signWith(getSignInKey(), SignatureAlgorithm.HS256) // ✅ 使用 SecretKey
 				.compact();
 	}

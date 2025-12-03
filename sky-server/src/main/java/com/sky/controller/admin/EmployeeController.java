@@ -3,19 +3,19 @@ package com.sky.controller.admin;
 import com.sky.constant.JwtClaimsConstant;
 import com.sky.dto.EmployeeDTO;
 import com.sky.dto.EmployeeLoginDTO;
+import com.sky.dto.EmployeePageDTO;
 import com.sky.entity.Employee;
 import com.sky.result.Result;
 import com.sky.service.EmployeeService;
 import com.sky.utils.JwtUtil;
 import com.sky.vo.EmployeeLoginVO;
+import com.sky.vo.PageQueryVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
@@ -55,6 +55,42 @@ public class EmployeeController {
 	@Operation(summary = "新增员工")
 	public Result<Void> addEmployee(@RequestBody EmployeeDTO employeeDTO) {
 		employeeService.addEmployee(employeeDTO);
+
+		return Result.success();
+	}
+
+	@GetMapping("/page")
+	@Operation(summary = "分页查询员工列表")  // @ParameterObject: Springdoc 提供的注解，专门用于告诉 Swagger 这个 POJO 的字段应展开为 query parameters
+	public Result<PageQueryVO<Employee>> getEmployees(@ParameterObject EmployeePageDTO employeePageDTO) {
+		log.info("分页查询员工列表，参数：{}", employeePageDTO);
+		PageQueryVO<Employee> pageQueryVO = employeeService.getEmployees(employeePageDTO);
+
+		return Result.success(pageQueryVO);
+	}
+
+	@PostMapping("/status/{status}")
+	@Operation(summary = "启用/禁用员工状态")
+	public Result<Void> setEmployeeStatus(@PathVariable Integer status, Long id) {
+		log.info("员工状态：{}，员工id：{}", status, id);
+		employeeService.setEmployeeStatus(status, id);
+
+		return Result.success();
+	}
+
+	@GetMapping("/{id}")
+	@Operation(summary = "根据ID查询员工")
+	public Result<Employee> getEmployeeDetail(@PathVariable long id) {
+		log.info("查询员工详情: {}", id);
+		Employee employee = employeeService.getEmployeeDetail(id);
+
+		return Result.success(employee);
+	}
+
+	@PutMapping
+	@Operation(summary = "修改员工信息")
+	public Result<Void> updateEmployee(@RequestBody EmployeeDTO employeeDTO) {
+		log.info("修改员工信息: {}", employeeDTO);
+		employeeService.updateEmployee(employeeDTO);
 
 		return Result.success();
 	}

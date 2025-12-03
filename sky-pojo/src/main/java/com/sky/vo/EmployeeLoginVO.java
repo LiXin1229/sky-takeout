@@ -12,7 +12,7 @@ import java.io.Serializable;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "员工登录返回的数据格式")
+@Schema(description = "员工登录返回的数据模型")
 public class EmployeeLoginVO implements Serializable {
     @Schema(description = "主键值", example = "1")
     private Long id;

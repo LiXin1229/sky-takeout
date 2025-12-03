@@ -1,12 +1,17 @@
 package com.sky.handler;
 
+import com.sky.constant.MessageConstant;
 import com.sky.exception.BaseException;
 import com.sky.exception.DuplicateException;
 import com.sky.result.Result;
 import io.swagger.v3.oas.annotations.Hidden;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.util.List;
 
 // 全局异常处理器，处理项目中抛出的业务异常
 @Slf4j
@@ -24,5 +29,21 @@ public class GlobalExceptionHandler {
 	public Result<Void> duplicateExceptionHandler(DuplicateException exception) {
 		log.error("捕获 DuplicateException: {}", exception.getMessage());
 		return Result.error(exception.getMessage());
+	}
+
+	// 处理参数校验失败（包括类型转换错误）
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	public Result<Void> handleMethodArgumentNotValidException(MethodArgumentNotValidException ex) {
+		// 获取所有字段错误
+		List<FieldError> fieldErrors = ex.getBindingResult().getFieldErrors();
+
+		// 拼接错误信息（取第一个或全部）
+		String errorMsg = fieldErrors.stream()
+				.map(FieldError::getDefaultMessage)
+				.findFirst()
+				.orElse("请求参数类型错误");
+
+		log.error("参数校验失败: {}", errorMsg);
+		return Result.error(MessageConstant.ARGUMENT_NOT_VALID_ERROR);
 	}
 }

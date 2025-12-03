@@ -2,6 +2,7 @@ package com.sky.interceptor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sky.constant.JwtClaimsConstant;
+import com.sky.constant.TokenConstant;
 import com.sky.properties.JwtProperties;
 import com.sky.result.Result;
 import com.sky.utils.JwtUtil;
@@ -43,7 +44,7 @@ public class AdminTokenInterceptor implements HandlerInterceptor {
 
 		if (token == null || token.isEmpty()) {
 			log.info("无token");
-			writeUnauthorizedResponse(response, "token 不存在");
+			writeUnauthorizedResponse(response, TokenConstant.TOKEN_NOT_FOUND);
 			return false;
 		}
 
@@ -58,7 +59,7 @@ public class AdminTokenInterceptor implements HandlerInterceptor {
 			UserContext.setUserId(empId);
 		} catch (Exception e) {
 			log.info("token不合法");
-			writeUnauthorizedResponse(response, "token 不合法");
+			writeUnauthorizedResponse(response, TokenConstant.TOKEN_EXPIRED);
 			return false;
 		}
 

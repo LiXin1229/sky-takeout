@@ -1,10 +1,13 @@
 package com.sky.service.Impl;
 
+import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.PageInfo;
 import com.sky.constant.MessageConstant;
 import com.sky.constant.PasswordConstant;
 import com.sky.constant.StatusConstant;
 import com.sky.dto.EmployeeDTO;
 import com.sky.dto.EmployeeLoginDTO;
+import com.sky.dto.EmployeePageDTO;
 import com.sky.entity.Employee;
 import com.sky.exception.AccountLockedException;
 import com.sky.exception.AccountNotFoundException;
@@ -14,12 +17,14 @@ import com.sky.mapper.EmployeeMapper;
 import com.sky.service.EmployeeService;
 import com.sky.utils.PwdUtils;
 import com.sky.utils.UserContext;
+import com.sky.vo.PageQueryVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 
 @Slf4j
@@ -80,6 +85,50 @@ public class EmployeeServiceImpl implements EmployeeService {
 
 		try {
 			employeeMapper.addEmployee(employee);
+		} catch (DuplicateKeyException e) {
+			throw new DuplicateException(MessageConstant.USERNAME_DUPLICATE); // 用户名重复
+		}
+	}
+
+	@Override
+	public PageQueryVO<Employee> getEmployees(EmployeePageDTO employeePageDTO) {
+		PageHelper.startPage(employeePageDTO.getPage(), employeePageDTO.getPageSize());
+		List<Employee> employees = employeeMapper.getEmployees(employeePageDTO); // 普通查询方法
+
+		PageInfo<Employee> pageInfo = new PageInfo<>(employees);
+		PageQueryVO<Employee> pageQueryVO = new PageQueryVO<>(pageInfo.getTotal(), pageInfo.getList());
+
+		log.info("pageQueryVO: {}", pageQueryVO);
+		return pageQueryVO;
+	}
+
+	@Override
+	public void setEmployeeStatus(Integer status, Long id) {
+		Employee employee = Employee.builder()
+				.id(id)
+				.status(status)
+				.updateTime(LocalDateTime.now())
+				.updateUser(UserContext.getUserId())
+				.build();
+		employeeMapper.updateEmployee(employee);
+	}
+
+	@Override
+	public Employee getEmployeeDetail(long id) {
+		return employeeMapper.getEmployeeDetail(id);
+	}
+
+	@Override
+	public void updateEmployee(EmployeeDTO employeeDTO) {
+		Employee employee = new Employee();
+		BeanUtils.copyProperties(employeeDTO, employee);
+
+		employee.setUpdateTime(LocalDateTime.now());
+		Long userId = UserContext.getUserId();
+		employee.setUpdateUser(userId);
+
+		try {
+			employeeMapper.updateEmployee(employee);
 		} catch (DuplicateKeyException e) {
 			throw new DuplicateException(MessageConstant.USERNAME_DUPLICATE); // 用户名重复
 		}

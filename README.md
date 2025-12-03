@@ -884,15 +884,69 @@ public class GlobalExceptionHandler {
 
 
 
+## 分页查询员工
+
+### 引入依赖
+
+```xml
+<pagehelper>2.1.1</pagehelper>
+
+<!-- PageHelper -->
+<dependency>
+    <groupId>com.github.pagehelper</groupId>
+    <artifactId>pagehelper-spring-boot-starter</artifactId>
+    <version>${pagehelper}</version>
+</dependency>
+```
+
+### EmployeeController
+
+```java
+@GetMapping("/page")
+@Operation(summary = "分页查询员工列表")  // @ParameterObject: Springdoc 提供的注解，专门用于告诉 Swagger 这个 POJO 的字段应展开为 query parameters
+public Result<PageQueryVO<Employee>> getEmployees(@ParameterObject EmployeePageDTO employeePageDTO) {
+    log.info("分页查询员工列表，参数：{}", employeePageDTO);
+    PageQueryVO<Employee> pageQueryVO = employeeService.getEmployees(employeePageDTO);
+
+    return Result.success(pageQueryVO);
+}
+```
+
+### EmployeeServiceImpl
+
+```java
+@Override
+public PageQueryVO<Employee> getEmployees(EmployeePageDTO employeePageDTO) {
+    PageHelper.startPage(employeePageDTO.getPage(), employeePageDTO.getPageSize());
+    List<Employee> employees = employeeMapper.getEmployees(employeePageDTO); // 普通查询方法
+
+    PageInfo<Employee> pageInfo = new PageInfo<>(employees);
+    PageQueryVO<Employee> pageQueryVO = new PageQueryVO<>(pageInfo.getTotal(), pageInfo.getList());
+
+    log.info("pageQueryVO: {}", pageQueryVO);
+    return pageQueryVO;
+}
+```
 
 
 
+### 全局处理类型转换异常
 
+```java
+// 处理参数校验失败（包括类型转换错误）
+@ExceptionHandler(MethodArgumentNotValidException.class)
+public Result<Void> handleMethodArgumentNotValidException(MethodArgumentNotValidException ex) {
+    // 获取所有字段错误
+    List<FieldError> fieldErrors = ex.getBindingResult().getFieldErrors();
 
+    // 拼接错误信息（取第一个或全部）
+    String errorMsg = fieldErrors.stream()
+            .map(FieldError::getDefaultMessage)
+            .findFirst()
+            .orElse("请求参数类型错误");
 
-
-
-
-
-
+    log.error("参数校验失败: {}", errorMsg);
+    return Result.error(MessageConstant.ARGUMENT_NOT_VALID_ERROR);
+}
+```
 

@@ -6,4 +6,5 @@ public class MessageConstant {
 	public final static  String ACCOUNT_NOT_FOUND = "账号不存在";
 	public final static String ACCOUNT_LOCKED = "账号被锁定";
 	public final static String USERNAME_DUPLICATE = "账号已存在，请更换账号尝试";
+	public final static String ARGUMENT_NOT_VALID_ERROR = "参数类型错误";
 }
