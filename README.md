@@ -505,7 +505,12 @@ public class WebConfig implements WebMvcConfigurer {
 		registry
 				.addInterceptor(adminTokenInterceptor)
 				.addPathPatterns("/**") // 拦截所有请求
-				.excludePathPatterns("/login"); // 不拦截该路径
+				.excludePathPatterns(
+						"/doc.html",                 // Knife4j 主页
+						"/webjars/**",               // Swagger UI 静态资源
+						"/v3/api-docs/**",           // OpenAPI JSON 文档
+						"/admin/employee/login"      // 员工登录接口
+				);
 	}
 }
 ```
@@ -612,7 +617,7 @@ knife4j:
 // config/OpenApiConfig
 @Slf4j
 @Configuration
-public class OpenApiConfig extends WebMvcConfigurationSupport {
+public class OpenApiConfig implements WebMvcConfigurer {
 	// 配置 OpenAPI 文档基本信息
 	@Bean
 	public OpenAPI customOpenAPI() {
@@ -629,7 +634,8 @@ public class OpenApiConfig extends WebMvcConfigurationSupport {
 	}
 
 	// 设置静态资源映射，否则无法访问 localhost:8080/doc.html
-	protected void addResourceHandlers(ResourceHandlerRegistry registry) {
+    @Override
+	public void addResourceHandlers(ResourceHandlerRegistry registry) {
 		log.info("设置静态资源映射");
 		registry.addResourceHandler("/doc.html").addResourceLocations("classpath:/META-INF/resources/");
 		registry.addResourceHandler("/webjars/**").addResourceLocations("classpath:/META-INF/resources/webjars/");
@@ -651,6 +657,60 @@ public class GlobalExceptionHandler {
 	}
 }
 ```
+
+
+
+### 解决 token 拦截器问题的额外配置
+
+**SecurityScheme**
+
+`SecurityScheme` 是 **OpenAPI 规范（Swagger）** 中用于定义 API 安全认证方式的核心对象。在 Spring Boot 项目中（尤其是使用 **Springdoc OpenAPI** 或 **Knife4j** 时），我们通过 `SecurityScheme` 告诉 Swagger UI / Knife4j：
+
+> “用户调用接口前，需要提供什么类型的凭证？放在 Header、Query 还是 Cookie 里？”
+
+```java
+// OpenApiConfig
+@Bean
+public OpenAPI customOpenAPI() {
+    SecurityScheme tokenScheme = new SecurityScheme()
+            .name("token")                  // Header 名称，必须与你代码中一致
+            .type(SecurityScheme.Type.APIKEY)
+            .in(SecurityScheme.In.HEADER)
+            .description("管理员登录后返回的 token");
+
+    return new OpenAPI()
+            // ...
+            .components(new Components().addSecuritySchemes("token", tokenScheme));
+}
+
+// 实现全局、集中式地修改 Swagger/OpenAPI 文档结构
+@Bean
+public GlobalOpenApiCustomizer globalOpenApiCustomizer() {
+    return openApi -> {
+        // 遍历所有接口路径
+        if (openApi.getPaths() != null) {
+            openApi.getPaths().forEach((path, pathItem) -> {
+                // 为所有测试请求添加自定义字段 (login 接口添加也无所谓, 因为拦截器已排除 login)
+                pathItem.readOperations().forEach(operation -> {
+                    operation.addSecurityItem(new SecurityRequirement().addList("token"));
+                });
+            });
+        }
+    };
+}
+```
+
+如果不使用 **GlobalOpenApiCustomizer**，也可以在需要添加 token 的类或者方法上添加 **@SecurityRequirement(name = "token")**
+
+```java
+@SecurityRequirement(name = "token")
+@Tag(name = "EmployeeController", description = "员工相关接口") // 指定 knife4j 的接口类名称
+public class EmployeeController {
+	// ...
+}
+```
+
+
 
 ### OpenAPI 3.0 核心注解说明
 
@@ -687,6 +747,144 @@ public class EmployeeLoginDTO implements Serializable {
     private String password;
 }
 ```
+
+
+
+## 新增员工
+
+### 准备工作
+
+```java
+@Data
+@Schema(description = "新增员工传递的数据模型")
+public class EmployeeDTO implements Serializable {
+	@Schema(description = "员工ID") // 非必须
+	private Long id;
+
+	@Schema(description = "用户名", example = "zhangsan", requiredMode = Schema.RequiredMode.REQUIRED) // 必须
+	private String username;
+
+	@Schema(description = "姓名", example = "张三", requiredMode = Schema.RequiredMode.REQUIRED)
+	private String name;
+
+	@Schema(description = "手机号", example = "13288888888", requiredMode = Schema.RequiredMode.REQUIRED)
+	private String phone;
+
+	@Schema(description = "性别", example = "男", requiredMode = Schema.RequiredMode.REQUIRED)
+	private String sex;
+
+	@Schema(description = "身份证", example = "360728200512290000", requiredMode = Schema.RequiredMode.REQUIRED)
+	private String idNumber;
+}
+```
+
+```java
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@Schema(description = "员工实体类")
+public class Employee implements Serializable {
+    @Schema(description = "员工ID", example = "1")
+    private Long id;
+
+    @Schema(description = "用户名", example = "zhangsan")
+    private String username;
+
+    @Schema(description = "姓名", example = "张三")
+    private String name;
+
+    @Schema(description = "密码", example = "123456")
+    private String password;
+
+    @Schema(description = "手机号", example = "13288888888")
+    private String phone;
+
+    @Schema(description = "性别", example = "男")
+    private String sex;
+
+    @Schema(description = "身份证号", example = "360728200512290000")
+    private String idNumber;
+
+    @Schema(description = "状态（0：禁用，1：启用）", example = "1")
+    private Integer status;
+
+    @Schema(description = "创建时间", example = "2025-12-03 10:00:00")
+    private LocalDateTime createTime;
+
+    @Schema(description = "更新时间", example = "2025-12-03 11:00:00")
+    private LocalDateTime updateTime;
+
+    @Schema(description = "创建人ID", example = "1001")
+    private Long createUser;
+
+    @Schema(description = "更新人ID", example = "1001")
+    private Long updateUser;
+}
+```
+
+
+
+### EmployeeServiceImpl
+
+```java
+public void addEmployee(EmployeeDTO employeeDTO) {
+    Employee employee = new Employee();
+
+    BeanUtils.copyProperties(employeeDTO, employee);
+
+    // 设置 employee 的其他属性
+    employee.setPassword(PwdUtils.encode(PasswordConstant.DEFAULT_PASSWORD));
+    employee.setStatus(StatusConstant.ENABLE);
+    employee.setCreateTime(LocalDateTime.now());
+    employee.setUpdateTime(LocalDateTime.now());
+    Long userId = UserContext.getUserId();
+    employee.setCreateUser(userId);
+    employee.setUpdateUser(userId);
+
+    // 处理用户名重复 （先捕获数据库抛的 DuplicateKeyException 异常）
+    try {
+        employeeMapper.addEmployee(employee);
+    } catch (DuplicateKeyException e) {
+        throw new DuplicateException(MessageConstant.USERNAME_DUPLICATE);
+    }
+}
+```
+
+### 自定义 DuplicateException
+
+```java
+public class DuplicateException extends BaseException {
+	public DuplicateException(String message) {
+		super(message);
+	}
+}
+```
+
+### 全局异常处理器中捕获 DuplicateException
+
+```java
+@Slf4j
+@Hidden
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+	@ExceptionHandler
+	public Result<Void> exceptionHandler(BaseException exception) {
+		// ...
+	}
+
+	// 处理 DuplicateException (继承 BaseException)
+	@ExceptionHandler(DuplicateException.class)
+	public Result<Void> duplicateExceptionHandler(DuplicateException exception) {
+		log.error("捕获 DuplicateException: {}", exception.getMessage());
+		return Result.error(exception.getMessage());
+	}
+}
+```
+
+
+
+
 
 
 

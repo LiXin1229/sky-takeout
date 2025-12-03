@@ -5,6 +5,7 @@ import com.sky.constant.JwtClaimsConstant;
 import com.sky.properties.JwtProperties;
 import com.sky.result.Result;
 import com.sky.utils.JwtUtil;
+import com.sky.utils.UserContext;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -51,8 +52,10 @@ public class AdminTokenInterceptor implements HandlerInterceptor {
 			Claims tokenBody = jwtUtil.parseTokenBody(token);
 			// 获取 empId
 			Long empId = Long.valueOf(tokenBody.get(JwtClaimsConstant.EMP_ID).toString());
-
 			log.info("当前员工id: {}", empId);
+
+			// 存储 empId
+			UserContext.setUserId(empId);
 		} catch (Exception e) {
 			log.info("token不合法");
 			writeUnauthorizedResponse(response, "token 不合法");
@@ -73,5 +76,10 @@ public class AdminTokenInterceptor implements HandlerInterceptor {
 		String json = objectMapper.writeValueAsString(result);
 		response.getWriter().write(json);
 		response.getWriter().flush();
+	}
+
+	@Override
+	public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) throws Exception {
+		UserContext.removeUserId();
 	}
 }

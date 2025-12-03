@@ -1,21 +1,31 @@
 package com.sky.config;
 
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import lombok.extern.slf4j.Slf4j;
+import org.springdoc.core.customizers.GlobalOpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurationSupport;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Slf4j
 @Configuration
-public class OpenApiConfig extends WebMvcConfigurationSupport {
+public class OpenApiConfig implements WebMvcConfigurer {
 	// 配置 OpenAPI 文档基本信息
 	@Bean
 	public OpenAPI customOpenAPI() {
+		SecurityScheme tokenScheme = new SecurityScheme()
+				.name("token")                  // Header 名称，必须与你代码中一致
+				.type(SecurityScheme.Type.APIKEY)
+				.in(SecurityScheme.In.HEADER)
+				.description("管理员登录后返回的 token");
+
 		return new OpenAPI()
 				// 文档标题、版本、描述
 				.info(new Info()
@@ -25,11 +35,32 @@ public class OpenApiConfig extends WebMvcConfigurationSupport {
 						// 联系人信息
 						.contact(new Contact().name("开发者").email("dev@example.com").url("https://example.com"))
 						// 许可证（可选）
-						.license(new License().name("MIT 许可证").url("https://opensource.org/licenses/MIT")));
+						.license(new License().name("MIT 许可证").url("https://opensource.org/licenses/MIT")))
+				// 全局启用 token 认证（所有接口默认需要）
+				.addSecurityItem(new SecurityRequirement().addList("token"))
+				// 注册安全方案
+				.components(new Components().addSecuritySchemes("token", tokenScheme));
+	}
+
+	// 实现全局、集中式地修改 Swagger/OpenAPI 文档结构
+	@Bean
+	public GlobalOpenApiCustomizer globalOpenApiCustomizer() {
+		return openApi -> {
+			// 遍历所有接口路径
+			if (openApi.getPaths() != null) {
+				openApi.getPaths().forEach((path, pathItem) -> {
+					// 为所有测试请求添加自定义字段 (login 接口添加也无所谓, 因为拦截器已排除 login)
+					pathItem.readOperations().forEach(operation -> {
+						operation.addSecurityItem(new SecurityRequirement().addList("token"));
+					});
+				});
+			}
+		};
 	}
 
 	// 设置静态资源映射，否则无法访问 localhost:8080/doc.html
-	protected void addResourceHandlers(ResourceHandlerRegistry registry) {
+	@Override
+	public void addResourceHandlers(ResourceHandlerRegistry registry) {
 		log.info("设置静态资源映射");
 		registry.addResourceHandler("/doc.html").addResourceLocations("classpath:/META-INF/resources/");
 		registry.addResourceHandler("/webjars/**").addResourceLocations("classpath:/META-INF/resources/webjars/");

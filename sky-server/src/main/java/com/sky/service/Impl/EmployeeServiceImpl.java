@@ -1,19 +1,25 @@
 package com.sky.service.Impl;
 
 import com.sky.constant.MessageConstant;
+import com.sky.constant.PasswordConstant;
 import com.sky.constant.StatusConstant;
+import com.sky.dto.EmployeeDTO;
 import com.sky.dto.EmployeeLoginDTO;
 import com.sky.entity.Employee;
 import com.sky.exception.AccountLockedException;
 import com.sky.exception.AccountNotFoundException;
+import com.sky.exception.DuplicateException;
 import com.sky.exception.PasswordErrorException;
 import com.sky.mapper.EmployeeMapper;
 import com.sky.service.EmployeeService;
+import com.sky.utils.PwdUtils;
+import com.sky.utils.UserContext;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
-import org.springframework.util.DigestUtils;
 
-import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.Objects;
 
 @Slf4j
@@ -30,8 +36,8 @@ public class EmployeeServiceImpl implements EmployeeService {
 		String username = employeeLoginDTO.getUsername();
 		String password = employeeLoginDTO.getPassword();
 
-		// 使用 DigestUtils 对密码进行简易"加密"
-		String md5Password = DigestUtils.md5DigestAsHex(password.getBytes(StandardCharsets.UTF_8));
+		// "加密" 密码
+		String md5Password = PwdUtils.encode(password);
 
 		Employee employee = employeeMapper.getByUsername(username);
 
@@ -53,5 +59,29 @@ public class EmployeeServiceImpl implements EmployeeService {
 		}
 
 		return employee;
+	}
+
+	@Override
+	public void addEmployee(EmployeeDTO employeeDTO) {
+		// log.info("employeeDTO: {}", employeeDTO);
+		Employee employee = new Employee();
+
+		BeanUtils.copyProperties(employeeDTO, employee);
+
+		// 设置 employee 的其他属性
+		employee.setPassword(PwdUtils.encode(PasswordConstant.DEFAULT_PASSWORD));
+		employee.setStatus(StatusConstant.ENABLE);
+		employee.setCreateTime(LocalDateTime.now());
+		employee.setUpdateTime(LocalDateTime.now());
+		Long userId = UserContext.getUserId();
+		employee.setCreateUser(userId);
+		employee.setUpdateUser(userId);
+		// log.info("employee: {}", employee);
+
+		try {
+			employeeMapper.addEmployee(employee);
+		} catch (DuplicateKeyException e) {
+			throw new DuplicateException(MessageConstant.USERNAME_DUPLICATE); // 用户名重复
+		}
 	}
 }

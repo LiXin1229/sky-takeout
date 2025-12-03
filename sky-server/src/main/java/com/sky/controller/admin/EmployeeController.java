@@ -1,6 +1,7 @@
 package com.sky.controller.admin;
 
 import com.sky.constant.JwtClaimsConstant;
+import com.sky.dto.EmployeeDTO;
 import com.sky.dto.EmployeeLoginDTO;
 import com.sky.entity.Employee;
 import com.sky.result.Result;
@@ -8,6 +9,7 @@ import com.sky.service.EmployeeService;
 import com.sky.utils.JwtUtil;
 import com.sky.vo.EmployeeLoginVO;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +22,7 @@ import java.util.Map;
 @Slf4j
 @RestController
 @RequestMapping("/admin/employee")
+@SecurityRequirement(name = "token")
 @Tag(name = "EmployeeController", description = "员工相关接口") // 指定 knife4j 的接口类名称
 public class EmployeeController {
 	private final EmployeeService employeeService;
@@ -46,5 +49,13 @@ public class EmployeeController {
 				.build();
 
 		return Result.success(employeeLoginVO);
+	}
+
+	@PostMapping
+	@Operation(summary = "新增员工")
+	public Result<Void> addEmployee(@RequestBody EmployeeDTO employeeDTO) {
+		employeeService.addEmployee(employeeDTO);
+
+		return Result.success();
 	}
 }
