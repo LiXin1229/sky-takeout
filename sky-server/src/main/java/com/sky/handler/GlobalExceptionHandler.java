@@ -3,9 +3,11 @@ package com.sky.handler;
 import com.sky.constant.MessageConstant;
 import com.sky.exception.BaseException;
 import com.sky.exception.DuplicateException;
+import com.sky.exception.MissingParameterException;
 import com.sky.result.Result;
 import io.swagger.v3.oas.annotations.Hidden;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -33,17 +35,32 @@ public class GlobalExceptionHandler {
 
 	// 处理参数校验失败（包括类型转换错误）
 	@ExceptionHandler(MethodArgumentNotValidException.class)
-	public Result<Void> handleMethodArgumentNotValidException(MethodArgumentNotValidException ex) {
+	public Result<Void> handleMethodArgumentNotValidException(MethodArgumentNotValidException e) {
 		// 获取所有字段错误
-		List<FieldError> fieldErrors = ex.getBindingResult().getFieldErrors();
+		List<FieldError> fieldErrors = e.getBindingResult().getFieldErrors();
 
 		// 拼接错误信息（取第一个或全部）
 		String errorMsg = fieldErrors.stream()
 				.map(FieldError::getDefaultMessage)
+				.filter(java.util.Objects::nonNull) // 过滤掉原始就是 null 的消息
 				.findFirst()
-				.orElse("请求参数类型错误");
+				.orElse("请求参数类型错误"); // 如果没有非 null 消息，使用我们定义的默认值
 
 		log.error("参数校验失败: {}", errorMsg);
 		return Result.error(MessageConstant.ARGUMENT_NOT_VALID_ERROR);
+	}
+
+	// 处理参数类型错误 (Spring 框架级运行时异常)
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	public Result<Void> handleHttpMessageNotReadableException(HttpMessageNotReadableException e) {
+		log.error("请求参数类型错误: {}", e.getMessage());
+
+		return Result.error(MessageConstant.ARGUMENT_NOT_VALID_ERROR);
+	}
+
+	@ExceptionHandler(MissingParameterException.class)
+	public Result<Void> handleMissingParameterException(MissingParameterException e) {
+		log.error("缺少参数: {}", e.getMessage());
+		return Result.error(e.getMessage());
 	}
 }

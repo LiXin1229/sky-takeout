@@ -5,6 +5,10 @@ public class MessageConstant {
 	public final static String PASSWORD_ERROR = "密码错误";
 	public final static  String ACCOUNT_NOT_FOUND = "账号不存在";
 	public final static String ACCOUNT_LOCKED = "账号被锁定";
-	public final static String USERNAME_DUPLICATE = "账号已存在，请更换账号尝试";
+	public final static String USERNAME_DUPLICATE = "账号已存在，请更换账号名称";
+
+	public final static String CATEGORY_DUPLICATE = "分类名称已存在，请更换名称";
+
 	public final static String ARGUMENT_NOT_VALID_ERROR = "参数类型错误";
+	public final static String MISSING_REQUIRED_PARAMETER_ERROR = "缺少必填参数";
 }

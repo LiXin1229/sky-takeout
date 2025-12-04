@@ -9,10 +9,7 @@ import com.sky.dto.EmployeeDTO;
 import com.sky.dto.EmployeeLoginDTO;
 import com.sky.dto.EmployeePageDTO;
 import com.sky.entity.Employee;
-import com.sky.exception.AccountLockedException;
-import com.sky.exception.AccountNotFoundException;
-import com.sky.exception.DuplicateException;
-import com.sky.exception.PasswordErrorException;
+import com.sky.exception.*;
 import com.sky.mapper.EmployeeMapper;
 import com.sky.service.EmployeeService;
 import com.sky.utils.PwdUtils;
@@ -126,6 +123,10 @@ public class EmployeeServiceImpl implements EmployeeService {
 		employee.setUpdateTime(LocalDateTime.now());
 		Long userId = UserContext.getUserId();
 		employee.setUpdateUser(userId);
+
+		if (employee.getId() == null) {
+			throw new MissingParameterException(MessageConstant.MISSING_REQUIRED_PARAMETER_ERROR + " {id}");
+		}
 
 		try {
 			employeeMapper.updateEmployee(employee);
