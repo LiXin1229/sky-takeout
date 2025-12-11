@@ -35,10 +35,8 @@ public class CategoryServiceImpl implements CategoryService {
 		List<Category> categories = categoryMapper.getCategories(categoryPageDTO); // 普通查询方法
 
 		PageInfo<Category> pageInfo = new PageInfo<>(categories);
-		PageQueryVO<Category> pageQueryVO = new PageQueryVO<>(pageInfo.getTotal(), pageInfo.getList());
 
-		log.info("pageQueryVO: {}", pageQueryVO);
-		return pageQueryVO;
+		return new PageQueryVO<>(pageInfo.getTotal(), pageInfo.getList());
 	}
 
 	@Override
@@ -48,10 +46,6 @@ public class CategoryServiceImpl implements CategoryService {
 				.sort(categoryDTO.getSort())
 				.type(categoryDTO.getType())
 				.status(StatusConstant.DISABLE)
-				.createTime(LocalDateTime.now())
-				.updateTime(LocalDateTime.now())
-				.createUser(UserContext.getUserId())
-				.updateUser(UserContext.getUserId())
 				.build();
 
 		try {
@@ -68,8 +62,6 @@ public class CategoryServiceImpl implements CategoryService {
 				.name(categoryDTO.getName())
 				.sort(categoryDTO.getSort())
 				.type(categoryDTO.getType())
-				.updateTime(LocalDateTime.now())
-				.updateUser(UserContext.getUserId())
 				.build();
 
 		if (category.getId() == null) {
@@ -88,7 +80,6 @@ public class CategoryServiceImpl implements CategoryService {
 		Category category = Category.builder()
 				.id(id)
 				.status(status)
-				.updateTime(LocalDateTime.now())
 				.updateUser(UserContext.getUserId())
 				.build();
 		categoryMapper.updateCategory(category);

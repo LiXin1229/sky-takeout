@@ -11,4 +11,6 @@ public class MessageConstant {
 
 	public final static String ARGUMENT_NOT_VALID_ERROR = "参数类型错误";
 	public final static String MISSING_REQUIRED_PARAMETER_ERROR = "缺少必填参数";
+
+	public final static String VIOLATION_OF_DATABASE_CONSTRAINTS = "违反数据库约束";
 }

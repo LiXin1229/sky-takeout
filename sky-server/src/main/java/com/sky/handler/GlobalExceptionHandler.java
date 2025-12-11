@@ -7,6 +7,7 @@ import com.sky.exception.MissingParameterException;
 import com.sky.result.Result;
 import io.swagger.v3.oas.annotations.Hidden;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -44,10 +45,10 @@ public class GlobalExceptionHandler {
 				.map(FieldError::getDefaultMessage)
 				.filter(java.util.Objects::nonNull) // 过滤掉原始就是 null 的消息
 				.findFirst()
-				.orElse("请求参数类型错误"); // 如果没有非 null 消息，使用我们定义的默认值
+				.orElse(MessageConstant.ARGUMENT_NOT_VALID_ERROR); // 如果没有非 null 消息，使用我们定义的默认值
 
 		log.error("参数校验失败: {}", errorMsg);
-		return Result.error(MessageConstant.ARGUMENT_NOT_VALID_ERROR);
+		return Result.error(errorMsg);
 	}
 
 	// 处理参数类型错误 (Spring 框架级运行时异常)
@@ -58,9 +59,17 @@ public class GlobalExceptionHandler {
 		return Result.error(MessageConstant.ARGUMENT_NOT_VALID_ERROR);
 	}
 
+	// 处理缺少参数异常
 	@ExceptionHandler(MissingParameterException.class)
 	public Result<Void> handleMissingParameterException(MissingParameterException e) {
 		log.error("缺少参数: {}", e.getMessage());
 		return Result.error(e.getMessage());
+	}
+
+	// 处理数据库操作异常 (违反数据库约束等)
+	@ExceptionHandler(DataIntegrityViolationException.class)
+	public Result<Void> handleDataIntegrityViolationException(DataIntegrityViolationException e) {
+		log.error("数据库操作异常: {}", e.getMessage());
+		return Result.error(MessageConstant.VIOLATION_OF_DATABASE_CONSTRAINTS);
 	}
 }

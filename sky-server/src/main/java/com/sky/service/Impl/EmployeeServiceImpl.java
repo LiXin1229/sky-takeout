@@ -13,14 +13,12 @@ import com.sky.exception.*;
 import com.sky.mapper.EmployeeMapper;
 import com.sky.service.EmployeeService;
 import com.sky.utils.PwdUtils;
-import com.sky.utils.UserContext;
 import com.sky.vo.PageQueryVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -43,8 +41,6 @@ public class EmployeeServiceImpl implements EmployeeService {
 
 		Employee employee = employeeMapper.getByUsername(username);
 
-		log.info("login: {}", employee);
-
 		if (employee == null) {
 			// 抛账号不存在异常
 			throw new AccountNotFoundException(MessageConstant.ACCOUNT_NOT_FOUND);
@@ -65,7 +61,6 @@ public class EmployeeServiceImpl implements EmployeeService {
 
 	@Override
 	public void addEmployee(EmployeeDTO employeeDTO) {
-		// log.info("employeeDTO: {}", employeeDTO);
 		Employee employee = new Employee();
 
 		BeanUtils.copyProperties(employeeDTO, employee);
@@ -73,12 +68,6 @@ public class EmployeeServiceImpl implements EmployeeService {
 		// 设置 employee 的其他属性
 		employee.setPassword(PwdUtils.encode(PasswordConstant.DEFAULT_PASSWORD));
 		employee.setStatus(StatusConstant.ENABLE);
-		employee.setCreateTime(LocalDateTime.now());
-		employee.setUpdateTime(LocalDateTime.now());
-		Long userId = UserContext.getUserId();
-		employee.setCreateUser(userId);
-		employee.setUpdateUser(userId);
-		// log.info("employee: {}", employee);
 
 		try {
 			employeeMapper.addEmployee(employee);
@@ -93,10 +82,8 @@ public class EmployeeServiceImpl implements EmployeeService {
 		List<Employee> employees = employeeMapper.getEmployees(employeePageDTO); // 普通查询方法
 
 		PageInfo<Employee> pageInfo = new PageInfo<>(employees);
-		PageQueryVO<Employee> pageQueryVO = new PageQueryVO<>(pageInfo.getTotal(), pageInfo.getList());
 
-		log.info("pageQueryVO: {}", pageQueryVO);
-		return pageQueryVO;
+		return new PageQueryVO<>(pageInfo.getTotal(), pageInfo.getList());
 	}
 
 	@Override
@@ -104,8 +91,6 @@ public class EmployeeServiceImpl implements EmployeeService {
 		Employee employee = Employee.builder()
 				.id(id)
 				.status(status)
-				.updateTime(LocalDateTime.now())
-				.updateUser(UserContext.getUserId())
 				.build();
 		employeeMapper.updateEmployee(employee);
 	}
@@ -119,10 +104,6 @@ public class EmployeeServiceImpl implements EmployeeService {
 	public void updateEmployee(EmployeeDTO employeeDTO) {
 		Employee employee = new Employee();
 		BeanUtils.copyProperties(employeeDTO, employee);
-
-		employee.setUpdateTime(LocalDateTime.now());
-		Long userId = UserContext.getUserId();
-		employee.setUpdateUser(userId);
 
 		if (employee.getId() == null) {
 			throw new MissingParameterException(MessageConstant.MISSING_REQUIRED_PARAMETER_ERROR + " {id}");

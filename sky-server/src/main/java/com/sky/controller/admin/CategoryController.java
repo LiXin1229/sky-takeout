@@ -9,6 +9,7 @@ import com.sky.vo.PageQueryVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.web.bind.annotation.*;
@@ -39,7 +40,7 @@ public class CategoryController {
 	// 新增分类
 	@PostMapping
 	@Operation(summary = "新增分类")
-	public Result<Void> addCategory(@RequestBody CategoryDTO categoryDTO) {
+	public Result<Void> addCategory(@Valid @RequestBody CategoryDTO categoryDTO) {
 		log.info("新增分类，参数：{}", categoryDTO);
 		categoryService.addCategory(categoryDTO);
 		return Result.success();
@@ -48,7 +49,7 @@ public class CategoryController {
 	// 修改分类
 	@PutMapping
 	@Operation(summary = "修改分类")
-	public Result<Void> updateCategory(@RequestBody CategoryDTO categoryDTO) {
+	public Result<Void> updateCategory(@Valid @RequestBody CategoryDTO categoryDTO) {
 		log.info("修改分类，参数：{}", categoryDTO);
 		categoryService.updateCategory(categoryDTO);
 		return Result.success();

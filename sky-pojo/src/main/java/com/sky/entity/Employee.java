@@ -1,21 +1,17 @@
 package com.sky.entity;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.io.Serializable;
-import java.time.LocalDateTime;
 
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@EqualsAndHashCode(callSuper = false) // 明确不调用父类 equals/hashCode
 @Schema(description = "员工实体类")
-public class Employee implements Serializable {
+public class Employee extends BaseEntity implements Serializable {
     @Schema(description = "员工ID", example = "1")
     private Long id;
 
@@ -39,18 +35,4 @@ public class Employee implements Serializable {
 
     @Schema(description = "状态（0：禁用，1：启用）", example = "1")
     private Integer status;
-
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-    @Schema(description = "创建时间", example = "2025-12-03 10:00:00")
-    private LocalDateTime createTime;
-
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-    @Schema(description = "更新时间", example = "2025-12-03 11:00:00")
-    private LocalDateTime updateTime;
-
-    @Schema(description = "创建人ID", example = "1001")
-    private Long createUser;
-
-    @Schema(description = "更新人ID", example = "1001")
-    private Long updateUser;
 }

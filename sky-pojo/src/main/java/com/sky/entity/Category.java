@@ -2,19 +2,18 @@ package com.sky.entity;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@EqualsAndHashCode(callSuper = false)
 @Schema(description = "分类实体类")
-public class Category {
+public class Category extends BaseEntity implements Serializable {
 	@Schema(description = "分类ID（主键）", example = "1")
 	private Long id;
 

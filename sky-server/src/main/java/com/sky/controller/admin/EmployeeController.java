@@ -13,6 +13,8 @@ import com.sky.vo.PageQueryVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.extern.slf4j.Slf4j;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.web.bind.annotation.*;
@@ -35,7 +37,7 @@ public class EmployeeController {
 
 	@PostMapping("/login")
 	@Operation(summary = "登录", description = "员工登录") // 指定 knife4j 的接口方法名称
-	public Result<EmployeeLoginVO> login(@RequestBody EmployeeLoginDTO employeeLoginDTO) {
+	public Result<EmployeeLoginVO> login(@Valid @RequestBody EmployeeLoginDTO employeeLoginDTO) {
 		Employee employee = employeeService.login(employeeLoginDTO);
 
 		//登录成功后，生成 token
@@ -53,7 +55,7 @@ public class EmployeeController {
 
 	@PostMapping
 	@Operation(summary = "新增员工")
-	public Result<Void> addEmployee(@RequestBody EmployeeDTO employeeDTO) {
+	public Result<Void> addEmployee(@Valid @RequestBody EmployeeDTO employeeDTO) {
 		employeeService.addEmployee(employeeDTO);
 
 		return Result.success();
@@ -70,7 +72,7 @@ public class EmployeeController {
 
 	@PostMapping("/status/{status}")
 	@Operation(summary = "启用/禁用员工状态")
-	public Result<Void> setEmployeeStatus(@PathVariable Integer status, Long id) {
+	public Result<Void> setEmployeeStatus(@PathVariable Integer status, @NotNull(message = "员工ID不能为空") Long id) {
 		log.info("员工状态：{}，员工id：{}", status, id);
 		employeeService.setEmployeeStatus(status, id);
 
@@ -88,7 +90,7 @@ public class EmployeeController {
 
 	@PutMapping
 	@Operation(summary = "修改员工信息")
-	public Result<Void> updateEmployee(@RequestBody EmployeeDTO employeeDTO) {
+	public Result<Void> updateEmployee(@Valid @RequestBody EmployeeDTO employeeDTO) {
 		log.info("修改员工信息: {}", employeeDTO);
 		employeeService.updateEmployee(employeeDTO);
 
