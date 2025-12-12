@@ -19,7 +19,6 @@ import java.util.List;
 @Slf4j
 @RestController
 @RequestMapping("/admin/category")
-@SecurityRequirement(name = "token")
 @Tag(name = "CategoryController", description = "分类相关接口") // 指定 knife4j 的接口类名称
 public class CategoryController {
 	private final CategoryService categoryService;

@@ -11,7 +11,6 @@ import java.io.Serializable;
 @Schema(description = "新增分类传递的数据模型")
 public class CategoryDTO implements Serializable {
 	@Schema(description = "分类ID")
-	@NotNull(message = "分类ID不能为空")
 	private Long id;
 
 	@Schema(description = "分类名称", example = "川菜", requiredMode = Schema.RequiredMode.REQUIRED)

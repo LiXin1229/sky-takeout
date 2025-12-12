@@ -24,7 +24,6 @@ import java.util.Map;
 @Slf4j
 @RestController
 @RequestMapping("/admin/employee")
-@SecurityRequirement(name = "token")
 @Tag(name = "EmployeeController", description = "员工相关接口") // 指定 knife4j 的接口类名称
 public class EmployeeController {
 	private final EmployeeService employeeService;

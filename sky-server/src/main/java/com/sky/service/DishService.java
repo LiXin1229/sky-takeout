@@ -1,0 +1,20 @@
+package com.sky.service;
+
+import com.sky.dto.DishDTO;
+import com.sky.dto.DishPageDTO;
+import com.sky.vo.DishVO;
+import com.sky.vo.PageQueryVO;
+
+import java.util.List;
+
+public interface DishService {
+	PageQueryVO<DishVO> getDishes(DishPageDTO dishPageDTO);
+
+	DishVO getDishById(Long id);
+
+	void addDish(DishDTO dishDTO);
+
+	void updateDish(DishDTO dishDTO);
+
+	void deleteDishes(List<Long> ids);
+}

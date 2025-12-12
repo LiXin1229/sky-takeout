@@ -49,9 +49,11 @@ public class OpenApiConfig implements WebMvcConfigurer {
 			// 遍历所有接口路径
 			if (openApi.getPaths() != null) {
 				openApi.getPaths().forEach((path, pathItem) -> {
-					// 为所有测试请求添加自定义字段 (login 接口添加也无所谓, 因为拦截器已排除 login)
+					// 为 login 接口之外的所有测试请求添加自定义字段
 					pathItem.readOperations().forEach(operation -> {
-						operation.addSecurityItem(new SecurityRequirement().addList("token"));
+						if (!path.contains("/login")) {
+							operation.addSecurityItem(new SecurityRequirement().addList("token"));
+						}
 					});
 				});
 			}

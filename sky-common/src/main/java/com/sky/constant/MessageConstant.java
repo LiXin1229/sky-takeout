@@ -13,4 +13,8 @@ public class MessageConstant {
 	public final static String MISSING_REQUIRED_PARAMETER_ERROR = "缺少必填参数";
 
 	public final static String VIOLATION_OF_DATABASE_CONSTRAINTS = "违反数据库约束";
+
+	public final static String FILE_UPLOAD_ERROR = "文件上传失败";
+
+	public final static String DISH_ID_NOT_NULL = "菜品ID不能为空";
 }

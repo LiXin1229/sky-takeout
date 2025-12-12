@@ -37,6 +37,10 @@
         <jjwt>0.11.5</jjwt>
         <knife>4.5.0</knife>
         <pagehelper>2.1.1</pagehelper>
+        <alioss>3.17.4</alioss>
+        <jaxb>2.3.1</jaxb>
+        <jax-activation>1.1.1</jax-activation>
+        <glassfish-jaxb>2.3.3</glassfish-jaxb>
     </properties>
 
     <!-- 统一管控依赖版本 -->
@@ -91,6 +95,30 @@
                 <groupId>com.github.pagehelper</groupId>
                 <artifactId>pagehelper-spring-boot-starter</artifactId>
                 <version>${pagehelper}</version>
+            </dependency>
+
+            <!-- 阿里云OSS -->
+            <dependency>
+                <groupId>com.aliyun.oss</groupId>
+                <artifactId>aliyun-sdk-oss</artifactId>
+                <version>${alioss}</version>
+            </dependency>
+            <!-- 使用Java 9及以上版本，需要添加以下JAXB相关依赖 (阿里云OSS) -->
+            <dependency>
+                <groupId>javax.xml.bind</groupId>
+                <artifactId>jaxb-api</artifactId>
+                <version>${jaxb}</version>
+            </dependency>
+            <dependency>
+                <groupId>javax.activation</groupId>
+                <artifactId>activation</artifactId>
+                <version>${jax-activation}</version>
+            </dependency>
+            <!-- no more than 2.3.3-->
+            <dependency>
+                <groupId>org.glassfish.jaxb</groupId>
+                <artifactId>jaxb-runtime</artifactId>
+                <version>${glassfish-jaxb}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
