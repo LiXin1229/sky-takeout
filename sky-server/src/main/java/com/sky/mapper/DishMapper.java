@@ -30,6 +30,9 @@ public interface DishMapper {
 	@AutoFill(OperationType.UPDATE)
 	void updateDish(Dish dish);
 
+	@Update("update dish set status = #{status} where id = #{id}")
+	void updateDishStatus(Integer status, Long id);
+
 	void addDishFlavors(List<Flavor> flavors);
 
 	void deleteDishes(List<Long> ids);

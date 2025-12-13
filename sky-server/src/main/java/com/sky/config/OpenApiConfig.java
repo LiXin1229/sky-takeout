@@ -9,6 +9,7 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import lombok.extern.slf4j.Slf4j;
 import org.springdoc.core.customizers.GlobalOpenApiCustomizer;
+import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
@@ -18,28 +19,74 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class OpenApiConfig implements WebMvcConfigurer {
 	// 配置 OpenAPI 文档基本信息
-	@Bean
-	public OpenAPI customOpenAPI() {
-		SecurityScheme tokenScheme = new SecurityScheme()
-				.name("token")                  // Header 名称，必须与你代码中一致
+	// @Bean
+	// public OpenAPI customOpenAPI() {
+	// 	SecurityScheme tokenScheme = new SecurityScheme()
+	// 			.name("token")                  // Header 名称，必须与你代码中一致
+	// 			.type(SecurityScheme.Type.APIKEY)
+	// 			.in(SecurityScheme.In.HEADER)
+	// 			.description("管理员登录后返回的 token");
+	//
+	// 	return new OpenAPI()
+	// 			// 文档标题、版本、描述
+	// 			.info(new Info()
+	// 					.title("sky-takeout 接口文档")
+	// 					.version("1.0.0")
+	// 					.description("Spring Boot 3 + Knife4j 接口文档")
+	// 					// 联系人信息
+	// 					.contact(new Contact().name("开发者").email("dev@example.com").url("https://example.com"))
+	// 					// 许可证（可选）
+	// 					.license(new License().name("MIT 许可证").url("https://opensource.org/licenses/MIT")))
+	// 			// 全局启用 token 认证（所有接口默认需要）
+	// 			.addSecurityItem(new SecurityRequirement().addList("token"))
+	// 			// 注册安全方案
+	// 			.components(new Components().addSecuritySchemes("token", tokenScheme));
+	// }
+	//
+
+	private SecurityScheme createTokenSecurityScheme() {
+		return new SecurityScheme()
+				.name("token")
 				.type(SecurityScheme.Type.APIKEY)
 				.in(SecurityScheme.In.HEADER)
-				.description("管理员登录后返回的 token");
+				.description("登录后返回的 token");
+	}
 
-		return new OpenAPI()
-				// 文档标题、版本、描述
-				.info(new Info()
-						.title("sky-takeout 接口文档")
-						.version("1.0.0")
-						.description("Spring Boot 3 + Knife4j 接口文档")
-						// 联系人信息
-						.contact(new Contact().name("开发者").email("dev@example.com").url("https://example.com"))
-						// 许可证（可选）
-						.license(new License().name("MIT 许可证").url("https://opensource.org/licenses/MIT")))
-				// 全局启用 token 认证（所有接口默认需要）
-				.addSecurityItem(new SecurityRequirement().addList("token"))
-				// 注册安全方案
-				.components(new Components().addSecuritySchemes("token", tokenScheme));
+	private Info createInfo(String title) {
+		return new Info()
+				.title(title)
+				.version("1.0.0")
+				.description("Spring Boot 3 + Knife4j 接口文档");
+	}
+
+	// === 管理端：只扫描 admin 包下的 Controller ===
+	@Bean
+	public GroupedOpenApi adminApi() {
+		return GroupedOpenApi.builder()
+				.group("admin") // 文档分组名（URL 中体现）
+				.packagesToScan("com.sky.controller.admin")
+				.addOpenApiCustomizer(openApi -> {
+					openApi
+							.info(createInfo("【管理端】sky-takeout 接口文档"))
+							.addSecurityItem(new SecurityRequirement().addList("token"))
+							.components(new Components().addSecuritySchemes("token", createTokenSecurityScheme()));
+				})
+				.build();
+	}
+
+	// === 用户端：只扫描 user 包下的 Controller ===
+	@Bean
+	public GroupedOpenApi userApi() {
+		return GroupedOpenApi.builder()
+				.group("user")
+				.packagesToScan("com.sky.controller.user")
+				.addOpenApiCustomizer(openApi -> {
+					openApi
+							.info(createInfo("【用户端】sky-takeout 接口文档"))
+							.addSecurityItem(new SecurityRequirement().addList("token"))
+							.components(new Components().addSecuritySchemes("token", createTokenSecurityScheme()));
+				})
+				.build();
 	}
 
 	// 实现全局、集中式地修改 Swagger/OpenAPI 文档结构

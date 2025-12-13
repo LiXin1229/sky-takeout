@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.extern.slf4j.Slf4j;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.web.bind.annotation.*;
@@ -67,5 +68,11 @@ public class DishController {
 		return Result.success();
 	}
 
-	// TODO 菜品起售、停售
+	@PostMapping("/status/{status}")
+	@Schema(description = "起售、停售菜品")
+	public Result<Void> updateDishStatus(@PathVariable Integer status, @RequestParam @NotNull(message = "菜品ID不能为空") Long id) {
+		log.info("起售、停售菜品，参数：{}", status);
+		dishService.updateDishStatus(status, id);
+		return Result.success();
+	}
 }

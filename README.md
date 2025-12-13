@@ -1100,5 +1100,185 @@ public class AutoFillAspect {
 
 
 
+## Redis
+
+### 引入依赖
+
+```xml
+<!-- redis -->
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-data-redis</artifactId>
+</dependency>
+```
+
+### 配置 Redis 连接（application.yml）
+
+```xml
+spring:
+  data:
+    redis:
+      host: ${sky.redis.host}
+      port: ${sky.redis.port}
+      database: ${sky.redis.database}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+          max-wait: -1ms
+```
+
+### 注入 RedisTemplate 或 StringRedisTemplate
+
+#### 使用 `StringRedisTemplate`
+
+推荐用于字符串操作
+
+```java
+@RestController
+public class RedisController {
+
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
+
+    @GetMapping("/set")
+    public String set(@RequestParam String key, @RequestParam String value) {
+        stringRedisTemplate.opsForValue().set(key, value);
+        return "OK";
+    }
+
+    @GetMapping("/get")
+    public String get(@RequestParam String key) {
+        return stringRedisTemplate.opsForValue().get(key);
+    }
+}
+```
+
+#### 使用通用 `RedisTemplate<K, V>`
+
+支持对象
+
+**配置**
+
+```java
+Configuration
+@EnableRedisRepositories
+public class RedisConfig {
+	private final RedisConnectionFactory redisConnectionFactory;
+
+	public RedisConfig(RedisConnectionFactory redisConnectionFactory) {
+		this.redisConnectionFactory = redisConnectionFactory;
+	}
+
+	// 仅为 Redis 创建专用的 ObjectMapper
+	private ObjectMapper redisObjectMapper() {
+		ObjectMapper mapper = new ObjectMapper();
+		mapper.registerModule(new JavaTimeModule());
+		mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+		mapper.setDateFormat(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss"));
+		mapper.setTimeZone(TimeZone.getTimeZone("GMT+8"));
+		mapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
+		mapper.activateDefaultTyping(
+				LaissezFaireSubTypeValidator.instance,
+				ObjectMapper.DefaultTyping.NON_FINAL,
+				JsonTypeInfo.As.PROPERTY
+		);
+		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+		return mapper;
+	}
+
+	@Bean
+	public RedisTemplate<String, Object> redisTemplate() {
+		RedisTemplate<String, Object> redisTemplate = new RedisTemplate<>();
+
+		Jackson2JsonRedisSerializer<Object> serializer = new Jackson2JsonRedisSerializer<>(redisObjectMapper(), Object.class);
+
+		redisTemplate.setKeySerializer(new StringRedisSerializer());
+		redisTemplate.setValueSerializer(serializer);
+		redisTemplate.setHashKeySerializer(new StringRedisSerializer());
+		redisTemplate.setHashValueSerializer(serializer);
+		redisTemplate.setConnectionFactory(redisConnectionFactory);
+		redisTemplate.afterPropertiesSet();
+
+		return redisTemplate;
+	}
+}
+```
+
+**使用**
+
+```java
+@Test
+public void testString() {
+    stringRedisTemplate.opsForValue().set("name", "王五", Duration.ofSeconds(2));
+    String string = stringRedisTemplate.opsForValue().get("name");
+    System.out.println(string);
+}
+
+@Test
+public void testHash() {
+    redisTemplate.opsForHash().put("user:1", "id", 1);
+    redisTemplate.opsForHash().put("user:1", "name", "张三");
+    redisTemplate.opsForHash().put("user:1", "age", 18);
+    redisTemplate.expire("user:1", Duration.ofSeconds(5));
+
+    redisTemplate.opsForHash().put("user:2", "id", 2);
+    redisTemplate.opsForHash().put("user:2", "name", "王五");
+    redisTemplate.opsForHash().put("user:2", "age", 20);
+    redisTemplate.expire("user:2", Duration.ofSeconds(5));
+}
+
+@Test
+public void testList() {
+    redisTemplate.opsForList().leftPush("list", "1");
+    redisTemplate.opsForList().leftPush("list", "2");
+    redisTemplate.opsForList().leftPush("list", "3");
+    redisTemplate.expire("list", Duration.ofSeconds(5));
+
+    Object last = redisTemplate.opsForList().getLast("list");
+    System.out.println(last);
+}
+```
+
+
+
+## 缓存店铺状态
+
+### ShopServiceImpl
+
+```java
+@Service
+public class ShopServiceImpl implements ShopService {
+	private final StringRedisTemplate redisTemplate;
+
+	public ShopServiceImpl(StringRedisTemplate redisTemplate) {
+		this.redisTemplate = redisTemplate;
+	}
+
+	@Override
+	public Integer getStatus(Long id) {
+		String s = redisTemplate.opsForValue().get("shop:status:" + id);
+		if (s != null && s.equals(StatusConstant.ENABLE.toString())) {
+			return StatusConstant.ENABLE;
+		} else {
+			return StatusConstant.DISABLE;
+		}
+	}
+
+	@Override
+	public void setStatus(Integer status, Long id) {
+		if (!Objects.equals(status, StatusConstant.ENABLE) && !Objects.equals(status, StatusConstant.DISABLE)) {
+			throw new IllegalArgumentException(MessageConstant.ILLEGAL_STATUS);
+		}
+
+		redisTemplate.opsForValue().set("shop:status:" + id, String.valueOf(status));
+	}
+}
+```
+
+
+
 
 

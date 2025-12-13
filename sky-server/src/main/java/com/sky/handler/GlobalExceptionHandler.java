@@ -7,6 +7,7 @@ import com.sky.exception.MissingParameterException;
 import com.sky.result.Result;
 import io.swagger.v3.oas.annotations.Hidden;
 import lombok.extern.slf4j.Slf4j;
+import org.mybatis.spring.MyBatisSystemException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
@@ -21,6 +22,12 @@ import java.util.List;
 @Hidden // OpenAPI 3（Swagger 3）规范中提供的一个注解: 告诉 Knife4j 完全忽略这个类、方法或字段，不将其包含在 API 文档中
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+	@ExceptionHandler
+	public Result<Void> myBatisSystemExceptionHandler(MyBatisSystemException exception) {
+		log.error("数据库未启动: {}", exception.getMessage());
+		return Result.error(MessageConstant.DATABASE_NOT_STARTED);
+	}
+
 	@ExceptionHandler
 	public Result<Void> exceptionHandler(BaseException exception) {
 		log.error("业务异常信息: {}", exception.getMessage());

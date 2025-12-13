@@ -4,6 +4,7 @@ import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import com.sky.constant.MessageConstant;
 import com.sky.constant.StatusConstant;
+import com.sky.exception.IllegalArgumentException;
 import com.sky.dto.DishDTO;
 import com.sky.dto.DishPageDTO;
 import com.sky.entity.Dish;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 
 @Slf4j
 @Service
@@ -99,6 +101,15 @@ public class DishServiceImpl implements DishService {
 			log.info("添加新的菜品口味：{}", flavors);
 			dishMapper.addDishFlavors(flavors);
 		}
+	}
+
+	@Override
+	public void updateDishStatus(Integer status, Long id) {
+		if (!Objects.equals(status, StatusConstant.ENABLE) && !Objects.equals(status, StatusConstant.DISABLE)) {
+			throw new IllegalArgumentException(MessageConstant.ILLEGAL_STATUS);
+		}
+
+		dishMapper.updateDishStatus(status, id);
 	}
 
 	@Transactional

@@ -16,5 +16,7 @@ public interface DishService {
 
 	void updateDish(DishDTO dishDTO);
 
+	void updateDishStatus(Integer status, Long id);
+
 	void deleteDishes(List<Long> ids);
 }

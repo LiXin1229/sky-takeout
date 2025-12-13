@@ -1,6 +1,5 @@
 package com.sky.vo;
 
-import com.sky.dto.FlavorDTO;
 import com.sky.entity.Flavor;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -42,4 +41,7 @@ public class DishVO implements Serializable {
 
 	@Schema(description = "菜品状态：1为起售，0为停售", example = "1")
 	private Integer status;
+
+	@Schema(description = "更新时间", example = "2025-12-5 09:00:00")
+	private String updateTime;
 }
