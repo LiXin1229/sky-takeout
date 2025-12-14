@@ -32,6 +32,7 @@
 
         <!-- 依赖版本 -->
         <mybatis.spring>3.0.5</mybatis.spring>
+        <!--<httpclient>5.3.1</httpclient>-->
         <lombok>1.18.28</lombok>
         <druid>1.2.22</druid>
         <jjwt>0.11.5</jjwt>
@@ -63,6 +64,13 @@
                 <artifactId>druid-spring-boot-starter</artifactId>
                 <version>${druid}</version>
             </dependency>
+
+            <!-- HttpClient 5.x -->
+            <!--<dependency>-->
+            <!--    <groupId>org.apache.httpcomponents.client5</groupId>-->
+            <!--    <artifactId>httpclient5</artifactId>-->
+            <!--    <version>${httpclient}</version>-->
+            <!--</dependency>-->
 
             <!-- JWT -->
             <dependency>

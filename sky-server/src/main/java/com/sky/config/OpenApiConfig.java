@@ -1,5 +1,6 @@
 package com.sky.config;
 
+import com.sky.properties.JwtProperties;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
@@ -43,10 +44,22 @@ public class OpenApiConfig implements WebMvcConfigurer {
 	// 			.components(new Components().addSecuritySchemes("token", tokenScheme));
 	// }
 	//
+	private final JwtProperties jwtProperties;
+	public OpenApiConfig(JwtProperties jwtProperties) {
+		this.jwtProperties = jwtProperties;
+	}
 
-	private SecurityScheme createTokenSecurityScheme() {
+	private SecurityScheme createAdminTokenSecurityScheme() {
 		return new SecurityScheme()
-				.name("token")
+				.name(jwtProperties.getAdminTokenName())
+				.type(SecurityScheme.Type.APIKEY)
+				.in(SecurityScheme.In.HEADER)
+				.description("登录后返回的 token");
+	}
+
+	private SecurityScheme createUserTokenSecurityScheme() {
+		return new SecurityScheme()
+				.name(jwtProperties.getUserTokenName())
 				.type(SecurityScheme.Type.APIKEY)
 				.in(SecurityScheme.In.HEADER)
 				.description("登录后返回的 token");
@@ -68,8 +81,8 @@ public class OpenApiConfig implements WebMvcConfigurer {
 				.addOpenApiCustomizer(openApi -> {
 					openApi
 							.info(createInfo("【管理端】sky-takeout 接口文档"))
-							.addSecurityItem(new SecurityRequirement().addList("token"))
-							.components(new Components().addSecuritySchemes("token", createTokenSecurityScheme()));
+							.addSecurityItem(new SecurityRequirement().addList(jwtProperties.getAdminTokenName()))
+							.components(new Components().addSecuritySchemes(jwtProperties.getAdminTokenName(), createAdminTokenSecurityScheme()));
 				})
 				.build();
 	}
@@ -83,8 +96,8 @@ public class OpenApiConfig implements WebMvcConfigurer {
 				.addOpenApiCustomizer(openApi -> {
 					openApi
 							.info(createInfo("【用户端】sky-takeout 接口文档"))
-							.addSecurityItem(new SecurityRequirement().addList("token"))
-							.components(new Components().addSecuritySchemes("token", createTokenSecurityScheme()));
+							.addSecurityItem(new SecurityRequirement().addList(jwtProperties.getUserTokenName()))
+							.components(new Components().addSecuritySchemes(jwtProperties.getUserTokenName(), createUserTokenSecurityScheme()));
 				})
 				.build();
 	}
@@ -98,8 +111,11 @@ public class OpenApiConfig implements WebMvcConfigurer {
 				openApi.getPaths().forEach((path, pathItem) -> {
 					// 为 login 接口之外的所有测试请求添加自定义字段
 					pathItem.readOperations().forEach(operation -> {
-						if (!path.contains("/login")) {
-							operation.addSecurityItem(new SecurityRequirement().addList("token"));
+						if (path.startsWith("/admin") && !path.contains("/login")) {
+							operation.addSecurityItem(new SecurityRequirement().addList(jwtProperties.getAdminTokenName()));
+						}
+						if (path.startsWith("/user") && !path.contains("/login")) {
+							operation.addSecurityItem(new SecurityRequirement().addList(jwtProperties.getUserTokenName()));
 						}
 					});
 				});

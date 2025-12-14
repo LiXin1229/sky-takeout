@@ -20,7 +20,6 @@ public class CategoryDTO implements Serializable {
 	@Schema(description = "排序，按照升序排序", example = "0")
 	private Integer sort = 0;
 
-	@Schema(description = "分类类型（1：菜品分类，2：套餐分类）", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
-	@NotNull(message = "分类类型不能为空")
+	@Schema(description = "分类类型（1：菜品分类，2：套餐分类）", example = "1")
 	private Integer type;
 }

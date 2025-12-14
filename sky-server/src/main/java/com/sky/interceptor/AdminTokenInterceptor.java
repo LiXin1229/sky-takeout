@@ -6,7 +6,7 @@ import com.sky.constant.TokenConstant;
 import com.sky.properties.JwtProperties;
 import com.sky.result.Result;
 import com.sky.utils.JwtUtil;
-import com.sky.utils.UserContext;
+import com.sky.utils.BaseInfoContext;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -56,7 +56,7 @@ public class AdminTokenInterceptor implements HandlerInterceptor {
 			log.info("当前员工id: {}", empId);
 
 			// 存储 empId
-			UserContext.setUserId(empId);
+			BaseInfoContext.setAdminId(empId);
 		} catch (Exception e) {
 			log.info("token不合法");
 			writeUnauthorizedResponse(response, TokenConstant.TOKEN_EXPIRED);
@@ -81,6 +81,6 @@ public class AdminTokenInterceptor implements HandlerInterceptor {
 
 	@Override
 	public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) throws Exception {
-		UserContext.removeUserId();
+		BaseInfoContext.removeAdminId();
 	}
 }

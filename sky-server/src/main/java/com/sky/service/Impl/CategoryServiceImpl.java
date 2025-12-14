@@ -11,13 +11,12 @@ import com.sky.exception.DuplicateException;
 import com.sky.exception.MissingParameterException;
 import com.sky.mapper.CategoryMapper;
 import com.sky.service.CategoryService;
-import com.sky.utils.UserContext;
+import com.sky.utils.BaseInfoContext;
 import com.sky.vo.PageQueryVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Slf4j
@@ -80,14 +79,15 @@ public class CategoryServiceImpl implements CategoryService {
 		Category category = Category.builder()
 				.id(id)
 				.status(status)
-				.updateUser(UserContext.getUserId())
+				.updateUser(BaseInfoContext.getAdminId())
 				.build();
 		categoryMapper.updateCategory(category);
 	}
 
 	@Override
 	public List<Category> getCategoriesByType(Integer type) {
-		return categoryMapper.getCategoriesByType(type);
+		CategoryPageDTO categoryPageDTO = CategoryPageDTO.builder().type(type).status(StatusConstant.ENABLE).build();
+		return categoryMapper.getCategories(categoryPageDTO);
 	}
 
 	@Override

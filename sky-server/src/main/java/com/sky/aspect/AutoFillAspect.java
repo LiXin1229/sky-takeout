@@ -5,7 +5,7 @@ import com.sky.constant.MessageConstant;
 import com.sky.entity.BaseEntity;
 import com.sky.enums.OperationType;
 import com.sky.exception.AccountNotFoundException;
-import com.sky.utils.UserContext;
+import com.sky.utils.BaseInfoContext;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.Aspect;
@@ -42,7 +42,7 @@ public class AutoFillAspect {
 				// log.info("开始进行数据填充: {}", entity);
 
 				LocalDateTime localDateTime = LocalDateTime.now();
-				Long userId = UserContext.getUserId();
+				Long userId = BaseInfoContext.getAdminId();
 
 				if (userId == null) {
 					throw new AccountNotFoundException(MessageConstant.ACCOUNT_NOT_FOUND);

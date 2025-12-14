@@ -2,6 +2,8 @@ package com.sky.service.Impl;
 
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
+import com.sky.annotation.CleanDishCache;
+import com.sky.constant.CacheConstant;
 import com.sky.constant.MessageConstant;
 import com.sky.constant.StatusConstant;
 import com.sky.exception.IllegalArgumentException;
@@ -14,22 +16,23 @@ import com.sky.mapper.DishMapper;
 import com.sky.service.DishService;
 import com.sky.vo.DishVO;
 import com.sky.vo.PageQueryVO;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class DishServiceImpl implements DishService {
 	private final DishMapper dishMapper;
-
-	public DishServiceImpl(DishMapper dishMapper) {
-		this.dishMapper = dishMapper;
-	}
+	private final RedisTemplate<String, Object> redisTemplate;
 
 	@Override
 	public PageQueryVO<DishVO> getDishes(DishPageDTO dishPageDTO) {
@@ -37,6 +40,46 @@ public class DishServiceImpl implements DishService {
 		List<DishVO> categories = dishMapper.getDishes(dishPageDTO); // 普通查询方法
 		PageInfo<DishVO> pageInfo = new PageInfo<>(categories);
 		return new PageQueryVO<>(pageInfo.getTotal(), pageInfo.getList());
+	}
+
+	@Transactional
+	@Override
+	public List<DishVO> getDishesByCategoryId(Long categoryId) {
+		String cacheKey = CacheConstant.DISH_CATEGORY_KEY_PREFIX + categoryId;
+
+		// 查询 redis 缓存
+		try {
+			@SuppressWarnings("unchecked")
+			List<DishVO> cached = (List<DishVO>) redisTemplate.opsForValue().get(cacheKey);
+			if (cached != null && !cached.isEmpty()) {
+				log.info("从缓存中获取菜品列表，categoryId: {}", categoryId);
+				return cached;
+			}
+		} catch (Exception e) {
+			log.warn("Redis 读取缓存失败，categoryId: {}", categoryId);
+		}
+
+		DishPageDTO dishPageDTO = DishPageDTO.builder().categoryId(categoryId).build();
+
+		// 获取菜品列表
+		List<DishVO> dishVOList = dishMapper.getDishes(dishPageDTO);
+
+		// 获取菜品口味
+		for (DishVO dishVO : dishVOList) {
+			dishVO.setFlavors(dishMapper.getFlavorsByDishId(dishVO.getId()));
+		}
+
+		try {
+			// 存入 redis 缓存
+			redisTemplate.opsForValue().set(cacheKey, dishVOList, Duration.ofMinutes(30));
+
+			// 将 cacheKey 加入索引 Set
+			redisTemplate.opsForSet().add(CacheConstant.DISH_CATEGORY_INDEX_KEY, cacheKey);
+		} catch (Exception e) {
+			log.warn("Redis 写入缓存失败，categoryId: {}", categoryId);
+		}
+
+		return dishVOList;
 	}
 
 	@Transactional
@@ -49,6 +92,7 @@ public class DishServiceImpl implements DishService {
 	}
 
 	@Transactional
+	@CleanDishCache
 	@Override
 	public void addDish(DishDTO dishDTO) {
 		Dish dish = new Dish();
@@ -74,6 +118,7 @@ public class DishServiceImpl implements DishService {
 	}
 
 	@Transactional
+	@CleanDishCache
 	@Override
 	public void updateDish(DishDTO dishDTO) {
 		if (dishDTO.getId() == null) {
@@ -103,6 +148,8 @@ public class DishServiceImpl implements DishService {
 		}
 	}
 
+	@Transactional
+	@CleanDishCache
 	@Override
 	public void updateDishStatus(Integer status, Long id) {
 		if (!Objects.equals(status, StatusConstant.ENABLE) && !Objects.equals(status, StatusConstant.DISABLE)) {
@@ -113,6 +160,7 @@ public class DishServiceImpl implements DishService {
 	}
 
 	@Transactional
+	@CleanDishCache
 	@Override
 	public void deleteDishes(List<Long> ids) {
 		// 删除菜品

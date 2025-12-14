@@ -2,7 +2,6 @@ package com.sky.controller.admin;
 
 import com.sky.dto.DishDTO;
 import com.sky.dto.DishPageDTO;
-import com.sky.entity.Dish;
 import com.sky.result.Result;
 import com.sky.service.Impl.DishServiceImpl;
 import com.sky.vo.DishVO;

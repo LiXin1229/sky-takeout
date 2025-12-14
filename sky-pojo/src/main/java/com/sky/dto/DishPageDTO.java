@@ -1,11 +1,17 @@
 package com.sky.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
 @Data
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
 @Schema(description = "分页查询菜品传递的数据模型")
 public class DishPageDTO implements Serializable {
 	@Schema(description = "页码", example = "1")

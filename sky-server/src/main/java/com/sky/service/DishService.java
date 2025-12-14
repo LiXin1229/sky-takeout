@@ -10,6 +10,8 @@ import java.util.List;
 public interface DishService {
 	PageQueryVO<DishVO> getDishes(DishPageDTO dishPageDTO);
 
+	List<DishVO> getDishesByCategoryId(Long categoryId);
+
 	DishVO getDishById(Long id);
 
 	void addDish(DishDTO dishDTO);

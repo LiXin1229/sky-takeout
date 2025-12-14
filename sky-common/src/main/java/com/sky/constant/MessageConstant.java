@@ -6,18 +6,13 @@ public class MessageConstant {
 	public final static  String ACCOUNT_NOT_FOUND = "账号不存在";
 	public final static String ACCOUNT_LOCKED = "账号被锁定";
 	public final static String USERNAME_DUPLICATE = "账号已存在，请更换账号名称";
-
 	public final static String CATEGORY_DUPLICATE = "分类名称已存在，请更换名称";
-
 	public final static String ARGUMENT_NOT_VALID_ERROR = "参数类型错误";
 	public final static String MISSING_REQUIRED_PARAMETER_ERROR = "缺少必填参数";
-
 	public final static String VIOLATION_OF_DATABASE_CONSTRAINTS = "违反数据库约束";
 	public final static String DATABASE_NOT_STARTED = "数据库未启动";
-
 	public final static String FILE_UPLOAD_ERROR = "文件上传失败";
-
 	public final static String DISH_ID_NOT_NULL = "菜品ID不能为空";
-
 	public final static String ILLEGAL_STATUS = "状态只能为 0 或 1";
+	public final static String USER_LOGIN_FAILED = "微信登录失败";
 }

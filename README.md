@@ -1280,5 +1280,245 @@ public class ShopServiceImpl implements ShopService {
 
 
 
+## WebClient
+
+### 引入依赖
+
+```xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-webflux</artifactId>
+</dependency>
+```
+
+### 使用
+
+向 https://api.weixin.qq.com/sns/jscode2session 发送 GET 请求
+
+```java
+String jsonResponse = webClient
+        .get()
+        .uri(uriBuilder ->
+                uriBuilder
+                        .scheme("https")
+                        .host("api.weixin.qq.com")
+                        .path("/sns/jscode2session")
+                        .queryParam("appid", weChatProperties.getAppId())
+                        .queryParam("secret", weChatProperties.getAppSecret())
+                        .queryParam("js_code", code)
+                        .queryParam("grant_type", "authorization_code")
+                        .build()
+        )
+        .retrieve()
+        .bodyToMono(String.class)
+        .block();
+
+if (jsonResponse == null || jsonResponse.trim().isEmpty()) {
+    throw new LoginFailedException(MessageConstant.USER_LOGIN_FAILED);
+}
+
+// 将 JSON 字符串转为 Map
+Map<String, Object> wxResponse;
+try {
+    wxResponse = objectMapper.readValue(jsonResponse, new TypeReference<Map<String, Object>>() {});
+    log.info("微信接口返回: {}", wxResponse);
+} catch (Exception e) {
+    throw new LoginFailedException(MessageConstant.USER_LOGIN_FAILED);
+}
+```
+
+
+
+## 微信登录
+
+![](./imgs/微信登录流程图.jpg)
+
+
+
+### UserServiceImpl
+
+```java
+@Transactional
+@Override
+public UserLoginVO login(String code) {
+    // 获取微信接口返回的响应 (包括 openID)
+    Map<String, Object> wxResponse = getWXResponse(code);
+
+    User user = userMapper.getByOpenid(wxResponse.get("openid").toString());
+
+    // openID 在用户表里不存在，注册该用户
+    if (user == null) {
+        user = User.builder()
+                .openid(wxResponse.get("openid").toString())
+                .createTime(LocalDateTime.now())
+                .build();
+        userMapper.addUser(user);
+    }
+
+    // 生成 token
+    String token = jwtUtil.createToken(Map.of(JwtClaimsConstant.USER_ID, user.getId()));
+
+    // openID 在用户表里存在，返回用户信息
+    return new UserLoginVO(user.getId(), user.getOpenid(), token);
+}
+
+private Map<String, Object> getWXResponse(String code) {
+    // 调用微信接口获取 openID
+    String jsonResponse = webClient
+            .get()
+            .uri(uriBuilder ->
+                    uriBuilder
+                            .scheme("https")
+                            .host("api.weixin.qq.com")
+                            .path("/sns/jscode2session")
+                            .queryParam("appid", weChatProperties.getAppId())
+                            .queryParam("secret", weChatProperties.getAppSecret())
+                            .queryParam("js_code", code)
+                            .queryParam("grant_type", "authorization_code")
+                            .build()
+            )
+            .retrieve()
+            .bodyToMono(String.class)
+            .block();
+
+    if (jsonResponse == null || jsonResponse.trim().isEmpty()) {
+        throw new LoginFailedException(MessageConstant.USER_LOGIN_FAILED);
+    }
+
+    // 将 JSON 字符串转为 Map
+    Map<String, Object> wxResponse;
+    try {
+        wxResponse = objectMapper.readValue(jsonResponse, new TypeReference<Map<String, Object>>() {});
+        log.info("微信接口返回: {}", wxResponse);
+        return wxResponse;
+    } catch (Exception e) {
+        throw new LoginFailedException(MessageConstant.USER_LOGIN_FAILED);
+    }
+}
+```
+
+
+
+## 缓存指定分类下的菜品列表
+
+### 查询菜品列表时先走缓存
+
+#### DishServiceImpl
+
+```java
+@Transactional
+@Override
+public List<DishVO> getDishesByCategoryId(Long categoryId) {
+    String cacheKey = CacheConstant.DISH_CATEGORY_KEY_PREFIX + categoryId;
+
+    // 查询 redis 缓存
+    List<DishVO> cached = (List<DishVO>) redisTemplate.opsForValue().get(cacheKey);
+
+    if (cached != null && !cached.isEmpty()) {
+        log.info("从缓存中获取菜品列表：{}", cached);
+        return cached ;
+    }
+
+    DishPageDTO dishPageDTO = DishPageDTO.builder().categoryId(categoryId).build();
+
+    // 获取菜品列表
+    List<DishVO> dishVOList = dishMapper.getDishes(dishPageDTO);
+
+    // 获取菜品口味
+    for (DishVO dishVO : dishVOList) {
+        dishVO.setFlavors(dishMapper.getFlavorsByDishId(dishVO.getId()));
+    }
+
+    // 存入 redis 缓存
+    redisTemplate.opsForValue().set(cacheKey, dishVOList, Duration.ofMinutes(30));
+
+    // 将 cacheKey 加入索引 Set
+    redisTemplate.opsForSet().add(CacheConstant.DISH_CATEGORY_INDEX_KEY, cacheKey);
+
+    return dishVOList;
+}
+```
+
+### 使用 AOP 清除缓存
+
+在特定方法中使用 AOP 清除缓存
+
+#### @CleanDishCache 注解
+
+```java
+@Target(ElementType.METHOD)
+@Retention(RetentionPolicy.RUNTIME)
+public @interface CleanDishCache {
+}
+
+@PutMapping
+@Schema(description = "修改菜品")
+@CleanDishCache
+public Result<Void> updateDish(@Valid @RequestBody DishDTO dishDTO) {
+    log.info("修改菜品，参数：{}", dishDTO);
+    dishService.updateDish(dishDTO);
+    return Result.success();
+}
+```
+
+#### DishCacheAspect
+
+```java
+@Slf4j
+@Aspect
+@Component
+@RequiredArgsConstructor
+public class DishCacheAspect {
+	private final RedisTemplate<String, Object> redisTemplate;
+
+	@Pointcut("@annotation(com.sky.annotation.CleanDishCache)")
+	public void cleanDishCachePointcut() {}
+
+	@AfterReturning("cleanDishCachePointcut()")
+	public void cleanDishCache(JoinPoint joinPoint) {
+		// 获取方法参数
+		Object[] args = joinPoint.getArgs();
+		if (args == null) {
+			return;
+		}
+
+		for (Object arg : args) {
+			log.info("arg：{}", arg);
+
+			if (arg instanceof DishDTO dish) {
+				redisTemplate.delete(CacheConstant.DISH_CATEGORY_KEY_PREFIX + dish.getCategoryId());
+			} else if (arg instanceof List<?> list) {
+				// 如果是 delete(Long id)，需查数据库获取原 categoryId 再删除缓存，这里偷懒，删除所有 category 缓存
+				cleanAllDishCategoryCache();
+			}
+		}
+	}
+
+	// 删除所有 category 缓存
+	private void cleanAllDishCategoryCache() {
+		String indexKey = CacheConstant.DISH_CATEGORY_INDEX_KEY;
+
+		// 从索引中获取所有缓存 key
+		Set<Object> rawKeys = redisTemplate.opsForSet().members(indexKey);
+
+		if (CollectionUtils.isEmpty(rawKeys)) {
+			return;
+		}
+
+		// 安全转换：将 Set<Object> 转为 Collection<String>
+		Collection<String> stringKeys = rawKeys.stream()
+				.map(String::valueOf) // 或 obj -> (String) obj（如果你确定类型）
+				.collect(Collectors.toSet());
+
+		redisTemplate.delete(stringKeys);
+
+		// 清空索引
+		redisTemplate.delete(indexKey);
+	}
+}
+```
+
+
+
 
 
