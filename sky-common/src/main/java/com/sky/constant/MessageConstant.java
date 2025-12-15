@@ -15,4 +15,6 @@ public class MessageConstant {
 	public final static String DISH_ID_NOT_NULL = "菜品ID不能为空";
 	public final static String ILLEGAL_STATUS = "状态只能为 0 或 1";
 	public final static String USER_LOGIN_FAILED = "微信登录失败";
+	public final static String ADDRESS_NOT_FOUND = "地址不存在";
+	public final static String SHOPPING_CART_EMPTY = "购物车为空";
 }

@@ -1520,5 +1520,76 @@ public class DishCacheAspect {
 
 
 
+## 购物车
+
+### redis 存储购物车商品信息
+
+```
+key => cart:user:{userId}
+value => Hash (商品唯一标识, 菜品信息 JSON 字符串)
+				   ↓                 ↓
+	String itemKey = "dish_" + dishId ↓+ "_" + String.join("_", specs), 如 dish_101_无糖,微辣
+								   ↓
+							{
+                                  "dishId": 101,
+                                  "count": 2,
+                                  "specs": "无糖,微辣",
+                                  "price": 38.00,
+                                  "name": "宫保鸡丁",
+                                  "image": "xxx.jpg"
+                                }
+```
+
+### 业务逻辑
+
+```java
+public void addCartItem(CartItemDTO cartItemDTO) {
+    // 构造 String key
+    String cartKey = CacheConstant.CART_KEY_PREFIX + BaseInfoContext.getUserId().toString();
+    log.info("构造 String key: {}", cartKey);
+
+    // 构造 Hash value
+    // (1) 商品唯一标识: dish_101_无糖,微辣
+    String itemKey = ITEM_KEY_PREFIX + cartItemDTO.getDishId().toString() + "_" + cartItemDTO.getDishFlavor();
+    // log.info("构造 Hash value: {}", itemKey);
+
+    String existingJson = (String) stringRedisTemplate.opsForHash().get(cartKey, itemKey);
+
+    // (2) 商品信息: cartItem Json
+    CartItem cartItem;
+    if (existingJson != null) {
+        // 已存在：解析并增加数量
+        cartItem = JSON.parseObject(existingJson, CartItem.class);
+        // 假设 CartItem 有 number 字段（类型为 Integer）
+        cartItem.setNumber(cartItem.getNumber() + 1);
+    } else {
+        // 不存在：新建商品项，数量初始化为 1
+        cartItem = CartItem.builder()
+                .dishId(cartItemDTO.getDishId())
+                .dishFlavor(cartItemDTO.getDishFlavor())
+                .number(1)
+                .build();
+    }
+
+    String cartItemJSON = JSON.toJSONString(cartItem);
+
+    // 存入 redis
+    stringRedisTemplate.opsForHash().put(cartKey, itemKey, cartItemJSON);
+    stringRedisTemplate.expire(cartKey, Duration.ofDays(1));
+}
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 

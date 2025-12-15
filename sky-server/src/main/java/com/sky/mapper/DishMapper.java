@@ -16,6 +16,8 @@ public interface DishMapper {
 
 	DishVO getDishById(Long id);
 
+	List<Dish> getDishesByIds(List<Long> ids);
+
 	@Select("select * from dish_flavor where dish_id = #{dishId}")
 	List<Flavor> getFlavorsByDishId(Long dishId);
 

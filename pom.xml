@@ -32,6 +32,7 @@
 
         <!-- 依赖版本 -->
         <mybatis.spring>3.0.5</mybatis.spring>
+        <fastJson2>2.0.54</fastJson2>
         <!--<httpclient>5.3.1</httpclient>-->
         <lombok>1.18.28</lombok>
         <druid>1.2.22</druid>
@@ -63,6 +64,13 @@
                 <groupId>com.alibaba</groupId>
                 <artifactId>druid-spring-boot-starter</artifactId>
                 <version>${druid}</version>
+            </dependency>
+
+            <!-- fastjson2 -->
+            <dependency>
+                <groupId>com.alibaba.fastjson2</groupId>
+                <artifactId>fastjson2</artifactId>
+                <version>${fastJson2}</version> <!-- 请使用最新稳定版 -->
             </dependency>
 
             <!-- HttpClient 5.x -->
