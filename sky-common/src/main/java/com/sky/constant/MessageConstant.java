@@ -3,7 +3,7 @@ package com.sky.constant;
 // 信息提示常量类
 public class MessageConstant {
 	public final static String PASSWORD_ERROR = "密码错误";
-	public final static  String ACCOUNT_NOT_FOUND = "账号不存在";
+	public final static String ACCOUNT_NOT_FOUND = "账号不存在";
 	public final static String ACCOUNT_LOCKED = "账号被锁定";
 	public final static String USERNAME_DUPLICATE = "账号已存在，请更换账号名称";
 	public final static String CATEGORY_DUPLICATE = "分类名称已存在，请更换名称";
@@ -17,4 +17,7 @@ public class MessageConstant {
 	public final static String USER_LOGIN_FAILED = "微信登录失败";
 	public final static String ADDRESS_NOT_FOUND = "地址不存在";
 	public final static String SHOPPING_CART_EMPTY = "购物车为空";
+	public final static String ORDER_FOUND_ERROR = "订单查询失败";
+	public final static String ORDER_STATUS_ERROR = "当前订单无法取消";
+	public final static String USER_CANCEL_ORDER = "用户取消订单";
 }

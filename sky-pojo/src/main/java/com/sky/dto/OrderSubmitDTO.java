@@ -1,12 +1,13 @@
 package com.sky.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Data
 @Schema(description = "新增订单传递的数据模型")
@@ -22,8 +23,9 @@ public class OrderSubmitDTO implements Serializable {
 	private Integer deliveryStatus;
 
 	@Schema(description = "预计送达时间", example = "2023-05-01 12:00:00", requiredMode = Schema.RequiredMode.REQUIRED)
-	@NotBlank(message = "预计送达时间不能为空")
-	private String estimatedDeliveryTime;
+	@NotNull(message = "预计送达时间不能为空")
+	@JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+	private LocalDateTime estimatedDeliveryTime;
 
 	@Schema(description = "打包费", example = "3.0", requiredMode = Schema.RequiredMode.REQUIRED)
 	@NotNull(message = "打包费不能为空")

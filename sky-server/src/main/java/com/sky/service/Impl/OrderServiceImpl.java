@@ -1,17 +1,19 @@
 package com.sky.service.Impl;
 
+import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.PageInfo;
 import com.sky.constant.MessageConstant;
+import com.sky.dto.OrderPageDTO;
+import com.sky.dto.OrderPaymentDTO;
 import com.sky.dto.OrderSubmitDTO;
-import com.sky.entity.CartItem;
-import com.sky.entity.Dish;
-import com.sky.entity.Order;
-import com.sky.entity.OrderItem;
+import com.sky.entity.*;
+import com.sky.exception.OrderMistakeException;
 import com.sky.mapper.DishMapper;
 import com.sky.mapper.OrderMapper;
 import com.sky.service.OrderService;
 import com.sky.service.ShoppingCartService;
 import com.sky.utils.BaseInfoContext;
-import com.sky.vo.OrderSubmitVO;
+import com.sky.vo.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -22,6 +24,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -114,5 +117,155 @@ public class OrderServiceImpl implements OrderService {
 				.orderAmount(order.getAmount())
 				.orderTime(order.getOrderTime())
 				.build();
+	}
+
+	@Override
+	public OrderPaymentVO payment(OrderPaymentDTO orderPaymentDTO) {
+		// 当前登录用户id
+		// Long userId = BaseContext.getCurrentId();
+		// User user = userMapper.getById(userId);
+
+		// 调用微信支付接口，生成预支付交易单
+		// JSONObject jsonObject = weChatPayUtil.pay(
+		// ordersPaymentDTO.getOrderNumber(), // 商户订单号
+		// new BigDecimal(0.01), // 支付金额，单位 元
+		// "苍穹外卖订单", // 商品描述
+		// user.getOpenid() // 微信用户的openid
+		// );
+
+		// if (jsonObject.getString("code") != null &&
+		// jsonObject.getString("code").equals("ORDERPAID")) {
+		// throw new OrderBusinessException("该订单已支付");
+		// }
+
+		// OrderPaymentVO vo = jsonObject.toJavaObject(OrderPaymentVO.class);
+		// vo.setPackageStr(jsonObject.getString("package"));
+
+		// 直接调用paySuccess方法，模拟支付成功 (应该由微信后台调用)
+		paySuccess(orderPaymentDTO.getOrderNumber());
+
+		return OrderPaymentVO.builder()
+				.nonceStr("63373990927467812673")
+				.paySign("Hue9ejhHIOUhG72sa9hhPJjqSA1JK19")
+				.timeStamp(String.valueOf(System.currentTimeMillis()))
+				.signType("REA")
+				.packageStr("package")
+				.build();
+	}
+
+	// 支付成功
+	public void paySuccess(String orderNumber) {
+		// 根据订单id更新订单的状态、支付状态、结账时间
+		Order order = orderMapper.getOrderByNumber(orderNumber);
+		order.setStatus(Order.TO_BE_CONFIRMED); // 待接单
+		order.setPayStatus(Order.PAID); // 已支付
+		order.setCheckoutTime(LocalDateTime.now());
+
+		// 更新订单
+		orderMapper.updateOrder(order);
+
+		// TODO 通过websocket通知商家
+	}
+
+	@Transactional
+	@Override
+	public PageQueryVO<OrderVO> getHistoryOrders(OrderPageDTO orderPageDTO) {
+		PageHelper.startPage(orderPageDTO.getPage(), orderPageDTO.getPageSize());
+		List<Order> orderListPages = orderMapper.getHistoryOrders(orderPageDTO);
+		PageInfo<Order> pageInfo = new PageInfo<>(orderListPages);
+
+		// 获取 order 列表
+		List<Order> orderList = pageInfo.getList();
+
+		// 通过 order 的 ids 查询所有 order 的 orderDetailList
+		List<Long> orderIds = orderList.stream().map(Order::getId).toList();
+
+		List<OrderItem> OrderItemList = orderMapper.getOrderItemListsByOrderIds(orderIds);
+		// log.info("查询历史订单 orderDetailList：{}", OrderItemList);
+
+		Map<Long, List<OrderItem>> orderDetailListMap = OrderItemList.stream().collect(Collectors.groupingBy(OrderItem::getOrderId));
+
+		List<OrderVO> orderVOList = orderList.stream().map(order -> {
+			OrderVO orderVO = new OrderVO();
+			BeanUtils.copyProperties(order, orderVO);
+
+			List<OrderItem> orderDetailList = orderDetailListMap.get(order.getId());
+			orderVO.setOrderDetailList(orderDetailList.stream().map(orderItem -> {
+				OrderItemVO orderItemVO = new OrderItemVO();
+				BeanUtils.copyProperties(orderItem, orderItemVO);
+				return orderItemVO;
+			}).toList());
+
+			return orderVO;
+		}).toList();
+		// log.info("查询历史订单 orderVOList: {}", orderVOList);
+
+		return new PageQueryVO<>(pageInfo.getTotal(), orderVOList);
+	}
+
+	@Transactional
+	@Override
+	public OrderVO getOrderDetail(Long id) {
+		if (id == null) {
+			throw new IllegalArgumentException(MessageConstant.MISSING_REQUIRED_PARAMETER_ERROR);
+		}
+
+		Order order = orderMapper.getOrderById(id);
+		if (order == null) {
+			throw new OrderMistakeException(MessageConstant.ORDER_FOUND_ERROR);
+		}
+		// log.info("查询订单详情 order: {}", order);
+
+		List<OrderItem> orderItemList = orderMapper.getOrderItemListsByOrderIds(List.of(order.getId()));
+
+		if (orderItemList == null || orderItemList.isEmpty()) {
+			throw new OrderMistakeException(MessageConstant.ORDER_FOUND_ERROR);
+		}
+
+		OrderVO orderVO = new OrderVO();
+		BeanUtils.copyProperties(order, orderVO);
+		orderVO.setOrderDetailList(orderItemList.stream().map(orderItem -> {
+			OrderItemVO orderItemVO = new OrderItemVO();
+			BeanUtils.copyProperties(orderItem, orderItemVO);
+			return orderItemVO;
+		}).toList());
+		log.info("查询订单详情 orderVO: {}", orderVO);
+
+		return orderVO;
+	}
+
+	@Override
+	public void cancelOrder(Long id) {
+		if (id == null) {
+			throw new IllegalArgumentException(MessageConstant.MISSING_REQUIRED_PARAMETER_ERROR);
+		}
+
+		Order order = orderMapper.getOrderById(id);
+
+		if (order.getStatus() > 2) { // 订单状态 1待付款 2待接单 3已接单 4派送中 5已完成 6已取消
+			throw new OrderMistakeException(MessageConstant.ORDER_STATUS_ERROR);
+		}
+
+		if (Objects.equals(order.getPayStatus(), Order.PAID)) {
+			// 调用微信支付退款接口
+			// weChatPayUtil.refund(
+			// 		ordersDB.getNumber(), // 商户订单号
+			// 		ordersDB.getNumber(), // 商户退款单号
+			// 		new BigDecimal(0.01), // 退款金额，单位 元
+			// 		new BigDecimal(0.01));// 原订单金额
+
+			order.setPayStatus(Order.REFUND); // 退款
+		}
+
+		// 取消订单
+		order.setStatus(Order.CANCELLED);
+		order.setCancelTime(LocalDateTime.now());
+		order.setCancelReason(MessageConstant.USER_CANCEL_ORDER);
+		orderMapper.updateOrder(order);
+	}
+
+	@Override
+	public void repetition(Long id) {
+
 	}
 }

@@ -89,6 +89,11 @@ public class UserServiceImpl implements UserService {
 		try {
 			wxResponse = objectMapper.readValue(jsonResponse, new TypeReference<Map<String, Object>>() {});
 			log.info("微信接口返回: {}", wxResponse);
+
+			if (!wxResponse.containsKey("openid")) {
+				throw new LoginFailedException(MessageConstant.USER_LOGIN_FAILED);
+			}
+
 			return wxResponse;
 		} catch (Exception e) {
 			throw new LoginFailedException(MessageConstant.USER_LOGIN_FAILED);

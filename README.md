@@ -1583,9 +1583,9 @@ public void addCartItem(CartItemDTO cartItemDTO) {
 
 
 
+## 微信支付
 
-
-
+![](./imgs/微信支付流程图.png)
 
 
 
