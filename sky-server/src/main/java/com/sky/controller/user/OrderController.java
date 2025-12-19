@@ -1,5 +1,6 @@
 package com.sky.controller.user;
 
+import com.sky.dto.OrderDTO;
 import com.sky.dto.OrderPageDTO;
 import com.sky.dto.OrderPaymentDTO;
 import com.sky.dto.OrderSubmitDTO;
@@ -43,7 +44,7 @@ public class OrderController {
 	@Operation(summary = "查询历史订单")
 	public Result<PageQueryVO<OrderVO>> getHistoryOrders(@ParameterObject OrderPageDTO orderPageDTO) {
 		log.info("查询历史订单：{}", orderPageDTO);
-		return Result.success(orderService.getHistoryOrders(orderPageDTO));
+		return Result.success(orderService.getOrders(orderPageDTO));
 	}
 
 	@GetMapping("/orderDetail/{id}")
@@ -57,7 +58,7 @@ public class OrderController {
 	@Operation(summary = "取消订单")
 	public Result<Void> cancelOrder(@PathVariable Long id) {
 		log.info("取消订单：{}", id);
-		orderService.cancelOrder(id);
+		orderService.cancelOrder(OrderDTO.builder().id(id).build());
 		return Result.success();
 	}
 

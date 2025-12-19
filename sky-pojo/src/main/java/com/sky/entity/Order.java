@@ -1,5 +1,6 @@
 package com.sky.entity;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -82,9 +83,11 @@ public class Order implements Serializable {
 	private String rejectionReason;
 
 	@Schema(description = "订单取消时间")
+	@JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
 	private LocalDateTime cancelTime;
 
 	@Schema(description = "预计送达时间")
+	@JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
 	private LocalDateTime estimatedDeliveryTime;
 
 	@Schema(description = "配送状态: 1立即送出 0选择具体时间")

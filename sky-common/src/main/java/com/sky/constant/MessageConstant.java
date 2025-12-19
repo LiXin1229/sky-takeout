@@ -18,6 +18,7 @@ public class MessageConstant {
 	public final static String ADDRESS_NOT_FOUND = "地址不存在";
 	public final static String SHOPPING_CART_EMPTY = "购物车为空";
 	public final static String ORDER_FOUND_ERROR = "订单查询失败";
+	public final static String ORDER_OPERATION_ERROR = "订单操作失败";
 	public final static String ORDER_STATUS_ERROR = "当前订单无法取消";
 	public final static String USER_CANCEL_ORDER = "用户取消订单";
 }

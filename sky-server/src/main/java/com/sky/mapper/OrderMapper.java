@@ -3,6 +3,7 @@ package com.sky.mapper;
 import com.sky.dto.OrderPageDTO;
 import com.sky.entity.Order;
 import com.sky.entity.OrderItem;
+import com.sky.vo.OrderStatisticsVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
 
@@ -14,7 +15,7 @@ public interface OrderMapper {
 
 	void addOrderItems(List<OrderItem> orderItemList);
 
-	List<Order> getHistoryOrders(OrderPageDTO orderPageDTO);
+	List<Order> getOrders(OrderPageDTO orderPageDTO);
 
 	List<OrderItem> getOrderItemListsByOrderIds(List<Long> orderIds);
 
@@ -25,4 +26,6 @@ public interface OrderMapper {
 	Order getOrderByNumber(String number);
 
 	void updateOrder(Order order);
+
+	OrderStatisticsVO getOrderStatusStatistics(Integer toBeConfirmed, Integer confirmed, Integer deliveryInProgress);
 }

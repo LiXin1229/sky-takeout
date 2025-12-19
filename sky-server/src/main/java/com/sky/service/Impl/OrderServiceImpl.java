@@ -3,6 +3,7 @@ package com.sky.service.Impl;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import com.sky.constant.MessageConstant;
+import com.sky.dto.OrderDTO;
 import com.sky.dto.OrderPageDTO;
 import com.sky.dto.OrderPaymentDTO;
 import com.sky.dto.OrderSubmitDTO;
@@ -22,10 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -169,9 +167,9 @@ public class OrderServiceImpl implements OrderService {
 
 	@Transactional
 	@Override
-	public PageQueryVO<OrderVO> getHistoryOrders(OrderPageDTO orderPageDTO) {
+	public PageQueryVO<OrderVO> getOrders(OrderPageDTO orderPageDTO) {
 		PageHelper.startPage(orderPageDTO.getPage(), orderPageDTO.getPageSize());
-		List<Order> orderListPages = orderMapper.getHistoryOrders(orderPageDTO);
+		List<Order> orderListPages = orderMapper.getOrders(orderPageDTO);
 		PageInfo<Order> pageInfo = new PageInfo<>(orderListPages);
 
 		// 获取 order 列表
@@ -180,7 +178,10 @@ public class OrderServiceImpl implements OrderService {
 		// 通过 order 的 ids 查询所有 order 的 orderDetailList
 		List<Long> orderIds = orderList.stream().map(Order::getId).toList();
 
-		List<OrderItem> OrderItemList = orderMapper.getOrderItemListsByOrderIds(orderIds);
+		List<OrderItem> OrderItemList = new ArrayList<>();
+		if (!orderIds.isEmpty()) {
+			OrderItemList = orderMapper.getOrderItemListsByOrderIds(orderIds);
+		}
 		// log.info("查询历史订单 orderDetailList：{}", OrderItemList);
 
 		Map<Long, List<OrderItem>> orderDetailListMap = OrderItemList.stream().collect(Collectors.groupingBy(OrderItem::getOrderId));
@@ -189,12 +190,13 @@ public class OrderServiceImpl implements OrderService {
 			OrderVO orderVO = new OrderVO();
 			BeanUtils.copyProperties(order, orderVO);
 
-			List<OrderItem> orderDetailList = orderDetailListMap.get(order.getId());
+			List<OrderItem> orderDetailList = orderDetailListMap.getOrDefault(order.getId(), Collections.emptyList());
 			orderVO.setOrderDetailList(orderDetailList.stream().map(orderItem -> {
 				OrderItemVO orderItemVO = new OrderItemVO();
 				BeanUtils.copyProperties(orderItem, orderItemVO);
 				return orderItemVO;
 			}).toList());
+			orderVO.setOrderDishes(getOrderDishesStr(orderVO));
 
 			return orderVO;
 		}).toList();
@@ -227,24 +229,41 @@ public class OrderServiceImpl implements OrderService {
 		orderVO.setOrderDetailList(orderItemList.stream().map(orderItem -> {
 			OrderItemVO orderItemVO = new OrderItemVO();
 			BeanUtils.copyProperties(orderItem, orderItemVO);
+			// orderVO.setOrderDishes(orderVO.getOrderDishes() != null ?  orderVO.getOrderDishes() : " " + " " + orderItemVO.getName() +
+			// 		"（" + orderItemVO.getDishFlavor() + "）");
 			return orderItemVO;
 		}).toList());
-		log.info("查询订单详情 orderVO: {}", orderVO);
+		orderVO.setOrderDishes(getOrderDishesStr(orderVO));
+		// log.info("查询订单详情 orderVO: {}", orderVO);
 
 		return orderVO;
 	}
 
+	private String getOrderDishesStr(OrderVO orderVO) {
+		if (orderVO.getOrderDetailList() == null) return null;
+
+		// 将每一条订单菜品信息拼接为字符串（格式：宫保鸡丁*3；）
+		List<String> orderDishList = orderVO.getOrderDetailList().stream()
+				.map(x -> x.getName() + " * " + x.getNumber() + ";")
+				.toList();
+
+		// 将该订单对应的所有菜品信息拼接在一起
+		String str = String.join(" ", orderDishList);
+		return str.substring(0, str.length() - 1);
+	}
+
+	@Transactional
 	@Override
-	public void cancelOrder(Long id) {
-		if (id == null) {
+	public void cancelOrder(OrderDTO orderDTO) {
+		if (orderDTO.getId() == null) {
 			throw new IllegalArgumentException(MessageConstant.MISSING_REQUIRED_PARAMETER_ERROR);
 		}
 
-		Order order = orderMapper.getOrderById(id);
+		Order order = orderMapper.getOrderById(orderDTO.getId());
 
-		if (order.getStatus() > 2) { // 订单状态 1待付款 2待接单 3已接单 4派送中 5已完成 6已取消
-			throw new OrderMistakeException(MessageConstant.ORDER_STATUS_ERROR);
-		}
+		// if (order.getStatus() > 2) { // 订单状态 1待付款 2待接单 3已接单 4派送中 5已完成 6已取消
+		// 	throw new OrderMistakeException(MessageConstant.ORDER_STATUS_ERROR);
+		// }
 
 		if (Objects.equals(order.getPayStatus(), Order.PAID)) {
 			// 调用微信支付退款接口
@@ -260,12 +279,94 @@ public class OrderServiceImpl implements OrderService {
 		// 取消订单
 		order.setStatus(Order.CANCELLED);
 		order.setCancelTime(LocalDateTime.now());
-		order.setCancelReason(MessageConstant.USER_CANCEL_ORDER);
+		order.setCancelReason(orderDTO.getCancelReason() != null ? orderDTO.getCancelReason() :MessageConstant.USER_CANCEL_ORDER);
 		orderMapper.updateOrder(order);
 	}
 
 	@Override
 	public void repetition(Long id) {
 
+	}
+
+	// @Override
+	// public PageQueryVO<OrderVO> getOrders(OrderPageDTO ordersPageDTO) {
+	// 	PageHelper.startPage(ordersPageDTO.getPage(), ordersPageDTO.getPageSize());
+	// 	List<Order> orderListPages = orderMapper.getOrders(ordersPageDTO);
+	// 	PageInfo<Order> pageInfo = new PageInfo<>(orderListPages);
+	//
+	// 	List<OrderVO> orderVOList = pageInfo.getList().stream().map(order -> {
+	// 		OrderVO orderVO = new OrderVO();
+	// 		BeanUtils.copyProperties(order, orderVO);
+	// 		return orderVO;
+	// 	}).toList();
+	// 	return new PageQueryVO<>(pageInfo.getTotal(), orderVOList);
+	// }
+
+	@Override
+	public OrderStatisticsVO getStatistics() {
+		return orderMapper.getOrderStatusStatistics(Order.TO_BE_CONFIRMED, Order.CONFIRMED, Order.DELIVERY_IN_PROGRESS);
+	}
+
+	@Override
+	public void confirmOrder(Long id) {
+		Order order = Order.builder().id(id).status(Order.CONFIRMED).build();
+		orderMapper.updateOrder(order);
+	}
+
+	@Transactional
+	@Override
+	public void deliveryOrder(Long id) {
+		Order order = orderMapper.getOrderById(id);
+
+		if (order == null || !Objects.equals(order.getStatus(), Order.CONFIRMED)) {
+			throw new OrderMistakeException(MessageConstant.ORDER_OPERATION_ERROR);
+		}
+
+		order.setStatus(Order.DELIVERY_IN_PROGRESS);
+		orderMapper.updateOrder(order);
+	}
+
+	@Transactional
+	@Override
+	public void rejectionOrder(OrderDTO orderDTO) {
+		if (orderDTO.getId() == null || orderDTO.getRejectionReason() == null) {
+			throw new IllegalArgumentException(MessageConstant.MISSING_REQUIRED_PARAMETER_ERROR);
+		}
+
+		Order order = orderMapper.getOrderById(orderDTO.getId());
+
+		if (order == null || !Objects.equals(order.getStatus(), Order.TO_BE_CONFIRMED)) {
+			throw new OrderMistakeException(MessageConstant.ORDER_OPERATION_ERROR);
+		}
+
+		// 如果为已支付的订单，则需要调用微信支付退款
+		if (Objects.equals(order.getPayStatus(), Order.PAID)) {
+			// 调用微信支付退款接口
+			// weChatPayUtil.refund(
+			// 		ordersDB.getNumber(), // 商户订单号
+			// 		ordersDB.getNumber(), // 商户退款单号
+			// 		new BigDecimal(String.valueOf(order.getAmount())), // 退款金额，单位 元
+			// 		new BigDecimal(String.valueOf(order.getAmount())));// 原订单金额
+
+			order.setPayStatus(Order.REFUND); // 退款
+		}
+
+		order.setStatus(Order.CANCELLED);
+		order.setCancelTime(LocalDateTime.now());
+		order.setCancelReason(orderDTO.getRejectionReason());
+		orderMapper.updateOrder(order);
+	}
+
+	@Override
+	public void completeOrder(Long id) {
+		Order order = orderMapper.getOrderById(id);
+
+		if (order == null || !Objects.equals(order.getStatus(), Order.DELIVERY_IN_PROGRESS)) {
+			throw new OrderMistakeException(MessageConstant.ORDER_OPERATION_ERROR);
+		}
+
+		order.setStatus(Order.COMPLETED);
+		order.setDeliveryTime(LocalDateTime.now());
+		orderMapper.updateOrder(order);
 	}
 }

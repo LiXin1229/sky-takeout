@@ -97,4 +97,7 @@ public class OrderVO implements Serializable {
 
 	@Schema(description = "明细列表")
 	private List<OrderItemVO> orderDetailList;
+
+	@Schema(description = "菜品列表（字符串形式）")
+	private String orderDishes;
 }
