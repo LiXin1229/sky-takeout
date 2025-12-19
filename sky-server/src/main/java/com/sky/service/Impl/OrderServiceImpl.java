@@ -3,10 +3,7 @@ package com.sky.service.Impl;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import com.sky.constant.MessageConstant;
-import com.sky.dto.OrderDTO;
-import com.sky.dto.OrderPageDTO;
-import com.sky.dto.OrderPaymentDTO;
-import com.sky.dto.OrderSubmitDTO;
+import com.sky.dto.*;
 import com.sky.entity.*;
 import com.sky.exception.OrderMistakeException;
 import com.sky.mapper.DishMapper;
@@ -15,6 +12,7 @@ import com.sky.service.OrderService;
 import com.sky.service.ShoppingCartService;
 import com.sky.utils.BaseInfoContext;
 import com.sky.vo.*;
+import com.sky.websocket.MyWebSocketHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -34,6 +32,7 @@ public class OrderServiceImpl implements OrderService {
 	private final OrderMapper orderMapper;
 	private final DishMapper dishMapper;
 	private final ShoppingCartService shoppingCartService;
+	private final MyWebSocketHandler webSocketHandler;
 
 	@Transactional
 	@Override
@@ -117,6 +116,7 @@ public class OrderServiceImpl implements OrderService {
 				.build();
 	}
 
+	@Transactional
 	@Override
 	public OrderPaymentVO payment(OrderPaymentDTO orderPaymentDTO) {
 		// 当前登录用户id
@@ -152,6 +152,7 @@ public class OrderServiceImpl implements OrderService {
 	}
 
 	// 支付成功
+	@Transactional
 	public void paySuccess(String orderNumber) {
 		// 根据订单id更新订单的状态、支付状态、结账时间
 		Order order = orderMapper.getOrderByNumber(orderNumber);
@@ -162,7 +163,12 @@ public class OrderServiceImpl implements OrderService {
 		// 更新订单
 		orderMapper.updateOrder(order);
 
-		// TODO 通过websocket通知商家
+		webSocketHandler.notifyOrderForAdmin(OrderNotifyDTO
+				.builder()
+				.orderId(order.getId())
+				.type(OrderNotifyDTO.ORDER_NOTIFY)
+				.content("订单号: " + order.getNumber())
+				.build());
 	}
 
 	@Transactional
@@ -250,6 +256,11 @@ public class OrderServiceImpl implements OrderService {
 		// 将该订单对应的所有菜品信息拼接在一起
 		String str = String.join(" ", orderDishList);
 		return str.substring(0, str.length() - 1);
+	}
+
+	@Override
+	public void updateOrder(Order order) {
+		orderMapper.updateOrder(order);
 	}
 
 	@Transactional
@@ -368,5 +379,35 @@ public class OrderServiceImpl implements OrderService {
 		order.setStatus(Order.COMPLETED);
 		order.setDeliveryTime(LocalDateTime.now());
 		orderMapper.updateOrder(order);
+	}
+
+	@Override
+	public List<Order> findTimeoutOrders(LocalDateTime timeoutTime) {
+		OrderPageDTO orderPageDTO = OrderPageDTO.builder().status(Order.PENDING_PAYMENT).endTime(timeoutTime).build();
+		return orderMapper.getOrders(orderPageDTO);
+	}
+
+	@Override
+	public void remindOrder(Long id) {
+		Order order = orderMapper.getOrderById(id);
+
+		if (order == null) {
+			throw new OrderMistakeException(MessageConstant.ORDER_OPERATION_ERROR);
+		}
+
+		// 支付后一分钟
+		LocalDateTime timeOutTime = order.getOrderTime().plusMinutes(1);
+
+		if (Objects.equals(order.getPayStatus(), Order.PAID) // 已支付
+				&& Objects.equals(order.getStatus(), Order.TO_BE_CONFIRMED) // 待接单
+				&& LocalDateTime.now().isAfter(timeOutTime) // 下单时间超过一分钟
+		) {
+			webSocketHandler.notifyOrderForAdmin(OrderNotifyDTO
+					.builder()
+					.orderId(order.getId())
+					.type(OrderNotifyDTO.REMIND_NOTIFY)
+					.content("订单号: " + order.getNumber())
+					.build());
+		}
 	}
 }

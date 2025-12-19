@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <title>WebSocket 商家通知测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        #log {
+            width: 100%;
+            height: 300px;
+            border: 1px solid #ccc;
+            padding: 10px;
+            margin-top: 10px;
+            overflow-y: auto;
+            background: #f9f9f9;
+        }
+        button { margin: 5px; padding: 8px 16px; }
+    </style>
+</head>
+<body>
+
+<h2>商家 WebSocket 通知测试</h2>
+
+<p>
+    <label>商家 ID (sid): </label>
+    <input type="text" id="sidInput" value="admin" placeholder="例如: admin" />
+    <button onclick="connect()">连接 WebSocket</button>
+    <button onclick="disconnect()">断开连接</button>
+</p>
+
+<div>
+    <h3>日志输出：</h3>
+    <pre id="log"></pre>
+</div>
+
+<script>
+    let socket = null;
+
+    function log(msg) {
+        const logDiv = document.getElementById('log');
+        logDiv.innerHTML += new Date().toLocaleTimeString() + ': ' + msg + '\n';
+        logDiv.scrollTop = logDiv.scrollHeight; // 自动滚动到底部
+    }
+
+    function connect() {
+        const sid = document.getElementById('sidInput').value.trim();
+        if (!sid) {
+            alert('请输入商家 ID (sid)');
+            return;
+        }
+
+        // 关闭已有连接
+        if (socket) {
+            socket.close();
+        }
+
+        // 建立新连接
+        const wsUrl = `ws://localhost:8080/ws/${encodeURIComponent(sid)}`;
+        socket = new WebSocket(wsUrl);
+
+        socket.onopen = function(event) {
+            log(`✅ 连接成功！商家 ID: ${sid}`);
+        };
+
+        socket.onmessage = function(event) {
+            log(`📩 收到消息: ${event.data}`);
+        };
+
+        socket.onclose = function(event) {
+            log(`❌ 连接关闭 (code=${event.code}, reason="${event.reason}")`);
+            socket = null;
+        };
+
+        socket.onerror = function(error) {
+            log(`⚠️ WebSocket 错误: ${error.message}`);
+        };
+    }
+
+    function disconnect() {
+        if (socket) {
+            socket.close();
+            log('手动断开连接');
+        } else {
+            log('当前无连接');
+        }
+    }
+
+    // 页面加载时自动连接（可选）
+    // window.onload = () => {
+    //   document.getElementById('sidInput').value = 'admin';
+    //   connect();
+    // };
+</script>
+
+</body>
+</html>

@@ -1591,5 +1591,156 @@ public void addCartItem(CartItemDTO cartItemDTO) {
 
 
 
+## 定时任务
 
+### @EnableScheduling
+
+```java
+@SpringBootApplication
+@EnableScheduling // 启用定时任务
+public class SkyApplication {
+	public static void main(String[] args) {
+		SpringApplication.run(SkyApplication.class, args);
+		log.info("server started");
+	}
+}
+```
+
+### OrderTimeoutTask 
+
+```java
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class OrderTimeoutTask {
+	private final OrderService orderService;
+
+	@Scheduled(cron = "0 */1 * * * ?")
+	@Transactional
+	public void handleTimeoutOrders() {
+		// 计算超时时间点：当前时间 - 15分钟
+		LocalDateTime timeoutTime = LocalDateTime.now().minusMinutes(15);
+
+		// 查询所有【待付款】且【下单时间早于超时时间点】的订单
+		List<Order> timeoutOrders = orderService.findTimeoutOrders(timeoutTime);
+
+		for (Order order : timeoutOrders) {
+			// 更新订单状态为“已取消”
+			order.setStatus(Order.CANCELLED);
+			order.setCancelTime(LocalDateTime.now());
+			order.setCancelReason("订单超时未支付");
+
+			orderService.updateOrder(order);
+		}
+
+		if (!timeoutOrders.isEmpty()) {
+			log.info("自动取消 {} 个超时订单", timeoutOrders.size());
+		}
+	}
+}
+```
+
+
+
+## WebSocket
+
+### 引入依赖和配置
+
+```xml
+<!-- websocket -->
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-websocket</artifactId>
+</dependency>
+```
+
+```java
+@Configuration
+@EnableWebSocket
+@RequiredArgsConstructor
+public class WebSocketConfig implements WebSocketConfigurer {
+	private final MyWebSocketHandler myWebSocketHandler;
+
+	@Override
+	public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
+		// 注册处理器，允许跨域（生产环境应限制 origin）
+		registry.addHandler(myWebSocketHandler, "/ws/{sid}")
+				.setAllowedOrigins("*"); // 开发时允许所有来源
+	}
+}
+```
+
+### MyWebSocketHandler
+
+```java
+@Slf4j
+@Component
+public class MyWebSocketHandler implements WebSocketHandler {
+	// 保存所有连接的会话
+	private final Map<String, WebSocketSession> sessions = new ConcurrentHashMap<>();
+
+	private String extractSid(WebSocketSession session) {
+		String path = Objects.requireNonNull(session.getUri()).getPath(); // /ws/123
+		return path.substring(path.lastIndexOf('/') + 1);
+	}
+
+	@Override
+	public void afterConnectionEstablished(WebSocketSession session) {
+		String sid = extractSid(session);
+		sessions.put(sid, session);
+		log.info("[ws] 建立连接: [{}]", sid);
+	}
+
+	@Override
+	public void handleMessage(WebSocketSession session, WebSocketMessage<?> message) {
+		String sid = extractSid(session);
+		String payload = message.getPayload().toString();
+		log.info("[ws] 接收 {} 的消息: {}", sid, payload);
+	}
+
+	@Override
+	public void handleTransportError(WebSocketSession session, Throwable exception) throws Exception {
+		String sid = extractSid(session);
+		sessions.remove(sid);
+		log.warn("[ws] 连接异常: [{}]", sid);
+	}
+
+	@Override
+	public void afterConnectionClosed(WebSocketSession session, CloseStatus closeStatus) throws Exception {
+		String sid = extractSid(session);
+		sessions.remove(sid);
+		log.info("[ws] 连接关闭: [{}]", sid);
+	}
+
+	@Override
+	public boolean supportsPartialMessages() {
+		return false;
+	}
+
+	// 向商家广播订单消息 (由于只有一个商家，所以向所有 ws 连接广播)
+	public void notifyOrderForAdmin(OrderNotifyDTO orderNotifyDTO) {
+		// 构建要发送的消息（避免重复创建）
+		String jsonPayload = JSON.toJSONString(orderNotifyDTO);
+
+		// 遍历所有会话并发送
+		sessions.forEach((id, s) -> {
+			try {
+				if (s != null && s.isOpen()) {
+					log.info("[ws] jsonPayload: {}", jsonPayload);
+					s.sendMessage(new TextMessage(jsonPayload));
+				} else {
+					// 会话已关闭，清理无效连接
+					sessions.remove(id);
+					log.warn("[ws] 检测到无效会话，已移除: {}", id);
+				}
+			} catch (IOException e) {
+				// 单个客户端发送失败，不影响其他客户端
+				log.error("[ws] 向客户端 {} 广播失败: {}", id, e.getMessage());
+				// 尝试移除失效会话
+				sessions.remove(id);
+			}
+		});
+	}
+}
+```
 

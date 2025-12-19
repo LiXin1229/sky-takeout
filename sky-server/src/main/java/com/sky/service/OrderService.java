@@ -4,10 +4,16 @@ import com.sky.dto.OrderDTO;
 import com.sky.dto.OrderPageDTO;
 import com.sky.dto.OrderPaymentDTO;
 import com.sky.dto.OrderSubmitDTO;
+import com.sky.entity.Order;
 import com.sky.vo.*;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 public interface OrderService {
 	OrderSubmitVO submit(OrderSubmitDTO orderSubmitDTO);
+
+	void updateOrder(Order order);
 
 	OrderPaymentVO payment(OrderPaymentDTO orderPaymentDTO);
 
@@ -28,4 +34,8 @@ public interface OrderService {
 	void rejectionOrder(OrderDTO orderDTO);
 
 	void completeOrder(Long id);
+
+	List<Order> findTimeoutOrders(LocalDateTime timeoutTime);
+
+	void remindOrder(Long id);
 }
